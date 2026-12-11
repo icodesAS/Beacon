@@ -1,12 +1,20 @@
 "use client";
 
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   BellRing,
   Calendar,
+  Car,
+  CheckCircle2,
   Clock,
+  CloudLightning,
+  Flame,
+  HeartPulse,
+  HelpCircle,
   RefreshCw,
+  ShieldAlert,
   Siren,
   UserPlus,
   Users,
@@ -37,9 +45,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useAlerts, useStatsSummary } from "@/hooks/use-alerts";
+import {
+  useAlerts,
+  useNeedsAttention,
+  useStatsSummary,
+} from "@/hooks/use-alerts";
 import {
   formatRelativeTime,
+  formatWaitDuration,
   getCategoryMeta,
   getPriorityBadgeVariant,
   getStatusBadgeVariant,
@@ -51,8 +64,8 @@ const CATEGORY_COLORS: Record<EmergencyCategory, string> = {
   MEDICAL: "#EF4444",
   FIRE: "#F97316",
   ACCIDENT: "#F59E0B",
-  HARASSMENT: "#EAB308",
-  NATURAL_DISASTER: "#8B5CF6",
+  HARASSMENT: "#A855F7",
+  NATURAL_DISASTER: "#14B8A6",
   THEFT: "#3B82F6",
   OTHER: "#64748B",
 };
@@ -74,6 +87,27 @@ function useIsClient(): boolean {
   );
 }
 
+function CategoryIcon({ category }: { category: EmergencyCategory }) {
+  const props = { className: "h-4 w-4 text-[var(--text-muted)]", "aria-hidden": true as const };
+  switch (category) {
+    case "MEDICAL":
+      return <HeartPulse {...props} />;
+    case "FIRE":
+      return <Flame {...props} />;
+    case "ACCIDENT":
+      return <Car {...props} />;
+    case "HARASSMENT":
+      return <ShieldAlert {...props} />;
+    case "NATURAL_DISASTER":
+      return <CloudLightning {...props} />;
+    case "THEFT":
+      return <AlertCircle {...props} />;
+    case "OTHER":
+    default:
+      return <HelpCircle {...props} />;
+  }
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const isClient = useIsClient();
@@ -88,7 +122,18 @@ export default function DashboardPage() {
   const {
     data: recentData,
     isLoading: recentLoading,
+    isError: recentError,
+    error: recentErrObj,
+    refetch: refetchRecent,
   } = useAlerts({ sort: "newest", page: 0, size: 5 });
+
+  const {
+    data: attentionAlerts = [],
+    isLoading: attentionLoading,
+    isError: attentionError,
+    error: attentionErrObj,
+    refetch: refetchAttention,
+  } = useNeedsAttention(5);
 
   const recentAlerts = recentData?.items ?? [];
 
@@ -144,6 +189,100 @@ export default function DashboardPage() {
                   Send SOS Now
                 </Button>
               </Link>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Needs Attention */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertCircle
+                className="h-4 w-4 text-[var(--warning)]"
+                aria-hidden="true"
+              />
+              Needs attention
+            </CardTitle>
+            <CardDescription>
+              Open SENT alerts ordered by highest priority and wait time.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {attentionLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-14 animate-pulse rounded-[8px] bg-[var(--surface-2)]"
+                  />
+                ))}
+              </div>
+            ) : attentionError ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
+                <AlertTriangle
+                  className="h-6 w-6 text-[var(--warning)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-medium">Could not load open alerts</p>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    {attentionErrObj instanceof Error
+                      ? attentionErrObj.message
+                      : "An unexpected error occurred."}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refetchAttention()}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Try again
+                </Button>
+              </div>
+            ) : attentionAlerts.length === 0 ? (
+              <div className="flex items-center gap-2.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 text-sm">
+                <CheckCircle2
+                  className="h-5 w-5 shrink-0 text-[var(--success)]"
+                  aria-hidden="true"
+                />
+                <span>All clear. No open alerts.</span>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {attentionAlerts.map((alert) => {
+                  const meta = getCategoryMeta(alert.category);
+                  return (
+                    <Link
+                      key={alert.id}
+                      href={`/history/${alert.id}`}
+                      className="flex flex-col gap-2 py-3 transition-colors hover:bg-[var(--surface-2)]/60 -mx-2 px-2 rounded-[8px] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)]">
+                          <CategoryIcon category={alert.category} />
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={getPriorityBadgeVariant(alert.priority)}>
+                              P{alert.priority}
+                            </Badge>
+                            <span className="text-sm font-medium">
+                              {meta.label}
+                            </span>
+                          </div>
+                          <p className="truncate text-sm text-[var(--text-muted)]">
+                            {alert.message}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 pl-11 text-xs font-medium tabular-nums text-[var(--text-muted)] sm:pl-0">
+                        Waiting {formatWaitDuration(alert.createdAt)}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             )}
           </CardContent>
         </Card>
@@ -430,6 +569,25 @@ export default function DashboardPage() {
                     className="h-14 animate-pulse rounded-[8px] bg-[var(--surface-raised)]"
                   />
                 ))}
+              </div>
+            ) : recentError ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
+                <AlertTriangle
+                  className="h-7 w-7 text-[var(--warning)]"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-medium">Could not load recent alerts</p>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    {recentErrObj instanceof Error
+                      ? recentErrObj.message
+                      : "An unexpected error occurred."}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => void refetchRecent()}>
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Try again
+                </Button>
               </div>
             ) : recentAlerts.length === 0 ? (
               <p className="py-6 text-center text-sm text-[var(--text-muted)]">

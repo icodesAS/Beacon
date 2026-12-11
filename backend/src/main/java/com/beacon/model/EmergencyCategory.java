@@ -1,6 +1,8 @@
 package com.beacon.model;
 
+import com.beacon.exception.ValidationException;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Supported emergency categories with assigned severity priority (1 = highest, 4 = lowest).
@@ -32,8 +34,16 @@ public enum EmergencyCategory {
 
     public static EmergencyCategory fromString(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Category is required.");
+            throw new ValidationException(
+                    "Please select a valid emergency category.",
+                    Map.of("category", "Please select a valid emergency category."));
         }
-        return EmergencyCategory.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        try {
+            return EmergencyCategory.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException(
+                    "Please select a valid emergency category.",
+                    Map.of("category", "Please select a valid emergency category."));
+        }
     }
 }

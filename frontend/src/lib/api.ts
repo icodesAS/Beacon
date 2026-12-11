@@ -29,6 +29,43 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler;
 }
 
+function handleUnauthorized(status: number, redirectOn401: boolean) {
+  if (
+    status === 401 &&
+    redirectOn401 &&
+    typeof window !== "undefined" &&
+    !window.location.pathname.startsWith("/login") &&
+    !window.location.pathname.startsWith("/register")
+  ) {
+    if (unauthorizedHandler) {
+      unauthorizedHandler();
+    } else {
+      window.location.replace("/login");
+    }
+  }
+}
+
+async function throwApiError(
+  response: Response,
+  redirectOn401: boolean
+): Promise<never> {
+  let data: unknown = null;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    data = await response.json();
+  }
+
+  handleUnauthorized(response.status, redirectOn401);
+
+  const payload = (data ?? {}) as Partial<ApiErrorPayload>;
+  throw new ApiError({
+    status: payload.status ?? response.status,
+    code: payload.code ?? "SERVER_ERROR",
+    message: payload.message ?? "Request failed. Please try again.",
+    fieldErrors: payload.fieldErrors ?? {},
+  });
+}
+
 export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {}
@@ -48,35 +85,43 @@ export async function apiFetch<T>(
     return undefined as T;
   }
 
-  let data: unknown = null;
+  if (!response.ok) {
+    return throwApiError(response, redirectOn401);
+  }
+
   const contentType = response.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
-    data = await response.json();
+    return (await response.json()) as T;
   }
+
+  return undefined as T;
+}
+
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string,
+  redirectOn401 = true
+): Promise<void> {
+  const response = await fetch(path, {
+    credentials: "include",
+    method: "GET",
+  });
 
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      redirectOn401 &&
-      typeof window !== "undefined" &&
-      !window.location.pathname.startsWith("/login") &&
-      !window.location.pathname.startsWith("/register")
-    ) {
-      if (unauthorizedHandler) {
-        unauthorizedHandler();
-      } else {
-        window.location.replace("/login");
-      }
-    }
-
-    const payload = (data ?? {}) as Partial<ApiErrorPayload>;
-    throw new ApiError({
-      status: payload.status ?? response.status,
-      code: payload.code ?? "SERVER_ERROR",
-      message: payload.message ?? "Request failed. Please try again.",
-      fieldErrors: payload.fieldErrors ?? {},
-    });
+    return throwApiError(response, redirectOn401);
   }
 
-  return data as T;
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const filename = match?.[1] ?? fallbackFilename;
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
 }

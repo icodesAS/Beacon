@@ -120,6 +120,73 @@ classDiagram
         +findLatestByUserIdAndCategory(int userId, EmergencyCategory category) Optional~Alert~
         +findByIdAndUserId(int id, int userId) Optional~Alert~
         +findAllByUserId(int userId) List~Alert~
+        +findRecipientsByAlertIds(int userId, List~Integer~ alertIds) Map
+    }
+
+    class AuditEntry {
+        -int alertId
+        -int userId
+        -String action
+        -String oldStatus
+        -String newStatus
+        -String details
+    }
+
+    class AuditLogDao {
+        <<interface>>
+        +insert(AuditEntry entry) AuditEntry
+        +findByAlertIdAndUserId(int alertId, int userId) List~AuditEntry~
+    }
+
+    class AlertEvent {
+        <<record>>
+        +Type type
+        +int alertId
+        +int userId
+        +AlertStatus oldStatus
+        +AlertStatus newStatus
+        +String details
+        +Instant occurredAt
+    }
+
+    class AlertEventListener {
+        <<interface>>
+        +onAlertEvent(AlertEvent event) void
+    }
+
+    class AlertEventPublisher {
+        -List~AlertEventListener~ listeners
+        +publish(AlertEvent event) void
+    }
+
+    class AuditLogListener {
+        -AuditLogDao auditLogDao
+        +onAlertEvent(AlertEvent event) void
+    }
+
+    class StatsCacheInvalidator {
+        -StatsService statsService
+        +onAlertEvent(AlertEvent event) void
+    }
+
+    class LruCache~K,V~ {
+        -int maxCapacity
+        +get(K key) V
+        +put(K key, V value) void
+        +removeIf(Predicate~K~ filter) void
+    }
+
+    class AlertSortOption {
+        <<enumeration>>
+        NEWEST
+        OLDEST
+        PRIORITY
+        +getComparator() Comparator~Alert~
+        +fromString(String value) AlertSortOption
+    }
+
+    class AlertNeedsAttentionOrder {
+        +compare(Alert a, Alert b) int
     }
 
     class AuthService {
@@ -143,17 +210,24 @@ classDiagram
         -ContactDao contactDao
         -AlertSender alertSender
         -DatabaseConnection databaseConnection
+        -AuditLogDao auditLogDao
+        -AlertEventPublisher alertEventPublisher
         +createAlert(int userId, CreateAlertRequest) Alert
-        +isRecentDuplicate(int userId, EmergencyCategory, Instant) boolean
+        +getNeedsAttention(int userId, int limit) List~Alert~
+        +getAlertActivity(int userId, int alertId) List~AuditEntry~
+        +exportAlertsCsv(...) String
         +listAlerts(...) PagedAlertsResponse
-        +getAlert(int userId, int alertId) AlertResponse
-        +updateStatus(int userId, int alertId, AlertStatus) AlertResponse
+        +getAlert(int userId, int alertId) Alert
+        +updateAlertStatus(int userId, int alertId, String) Alert
     }
 
     class StatsService {
         -AlertDao alertDao
         -ContactDao contactDao
-        +getSummary(int userId) StatsSummaryResponse
+        -Clock clock
+        -LruCache cache
+        +getSummary(int userId, ZoneId zone) StatsSummaryResponse
+        +invalidateUser(int userId) void
     }
 
     class AlertByNewestFirst {
@@ -171,6 +245,7 @@ classDiagram
     BaseEntity <|-- User
     BaseEntity <|-- EmergencyContact
     BaseEntity <|-- Alert
+    BaseEntity <|-- AuditEntry
 
     Alert "1" *-- "many" AlertRecipient
     EmergencyContact --> Relation
@@ -182,17 +257,29 @@ classDiagram
     AlertSender <|.. LoggingAlertSender
     LoggingAlertSender o-- AlertSender : delegates
 
+    AlertEventListener <|.. AuditLogListener
+    AlertEventListener <|.. StatsCacheInvalidator
+    AlertEventPublisher o-- AlertEventListener : notifies
+    AlertEventPublisher ..> AlertEvent : publishes
+    AuditLogListener --> AuditLogDao
+    StatsCacheInvalidator --> StatsService
+
     AuthService --> UserDao
     ContactService --> ContactDao
     AlertService --> AlertDao
     AlertService --> ContactDao
     AlertService --> AlertSender
+    AlertService --> AuditLogDao
+    AlertService --> AlertEventPublisher
     StatsService --> AlertDao
     StatsService --> ContactDao
+    StatsService *-- LruCache
 
-    AlertService ..> AlertByNewestFirst : uses
-    AlertService ..> AlertByOldestFirst : uses
-    AlertService ..> AlertByPriority : uses
+    AlertService ..> AlertSortOption : uses
+    AlertService ..> AlertNeedsAttentionOrder : uses
+    AlertSortOption ..> AlertByNewestFirst
+    AlertSortOption ..> AlertByOldestFirst
+    AlertSortOption ..> AlertByPriority
     StatsService ..> AlertByNewestFirst : uses
 ```
 
@@ -202,7 +289,9 @@ classDiagram
 erDiagram
     users ||--o{ contacts : "has"
     users ||--o{ alerts : "triggers"
+    users ||--o{ audit_log : "owns"
     alerts ||--o{ alert_recipients : "notifies"
+    alerts ||--o{ audit_log : "records"
 
     users {
         INT id PK "AUTO_INCREMENT"
@@ -216,7 +305,7 @@ erDiagram
         INT id PK "AUTO_INCREMENT"
         INT user_id FK "NOT NULL, ON DELETE CASCADE"
         VARCHAR(50) name "NOT NULL"
-        CHAR(10) phone "NOT NULL, UQ(user_id, phone)"
+        CHAR(10) phone "NOT NULL, UQ(user_id, phone), CHECK REGEXP"
         VARCHAR(20) relation "NOT NULL"
         TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
     }
@@ -224,11 +313,11 @@ erDiagram
     alerts {
         INT id PK "AUTO_INCREMENT"
         INT user_id FK "NOT NULL, ON DELETE CASCADE"
-        VARCHAR(30) category "NOT NULL"
-        TINYINT priority "NOT NULL"
+        VARCHAR(30) category "NOT NULL, CHECK 7 values"
+        TINYINT priority "NOT NULL, CHECK 1..4"
         VARCHAR(300) message "NOT NULL"
         VARCHAR(100) location_text "NULLABLE"
-        VARCHAR(15) status "NOT NULL, DEFAULT 'CREATED'"
+        VARCHAR(15) status "NOT NULL, CHECK 4 values"
         TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
         TIMESTAMP updated_at "ON UPDATE CURRENT_TIMESTAMP"
     }
@@ -240,6 +329,17 @@ erDiagram
         CHAR(10) contact_phone "NOT NULL"
         VARCHAR(20) contact_relation "NOT NULL"
         TIMESTAMP notified_at "DEFAULT CURRENT_TIMESTAMP"
+    }
+
+    audit_log {
+        INT id PK "AUTO_INCREMENT"
+        INT alert_id FK "NOT NULL, ON DELETE CASCADE"
+        INT user_id FK "NOT NULL, ON DELETE CASCADE"
+        VARCHAR(30) action "NOT NULL"
+        VARCHAR(15) old_status "NULLABLE"
+        VARCHAR(15) new_status "NULLABLE"
+        VARCHAR(200) details "NULLABLE"
+        TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
     }
 ```
 

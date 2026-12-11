@@ -118,7 +118,7 @@ public final class InputValidator {
 
         try {
             Relation.fromString(relation);
-        } catch (IllegalArgumentException ex) {
+        } catch (ValidationException | IllegalArgumentException ex) {
             errors.put("relation", "Please select a valid relation.");
         }
 
@@ -132,7 +132,7 @@ public final class InputValidator {
 
         try {
             EmergencyCategory.fromString(category);
-        } catch (IllegalArgumentException ex) {
+        } catch (ValidationException | IllegalArgumentException ex) {
             errors.put("category", "Please select a valid emergency category.");
         }
 

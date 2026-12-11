@@ -1,6 +1,8 @@
 package com.beacon.model;
 
+import com.beacon.exception.ValidationException;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Allowed relationship types for emergency contacts.
@@ -26,8 +28,16 @@ public enum Relation {
 
     public static Relation fromString(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Relation is required.");
+            throw new ValidationException(
+                    "Please select a valid relation.",
+                    Map.of("relation", "Please select a valid relation."));
         }
-        return Relation.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        try {
+            return Relation.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException(
+                    "Please select a valid relation.",
+                    Map.of("relation", "Please select a valid relation."));
+        }
     }
 }

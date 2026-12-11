@@ -15,7 +15,10 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
@@ -45,6 +48,11 @@ public class JdbcAlertDao implements AlertDao {
     private static final String SQL_FIND_RECIPIENTS_BY_ALERT =
             "SELECT id, alert_id, contact_name, contact_phone, contact_relation, notified_at "
                     + "FROM alert_recipients WHERE alert_id = ? ORDER BY id ASC";
+    private static final String SQL_FIND_RECIPIENTS_BY_ALERT_IDS_PREFIX =
+            "SELECT ar.id, ar.alert_id, ar.contact_name, ar.contact_phone, ar.contact_relation, ar.notified_at "
+                    + "FROM alert_recipients ar "
+                    + "INNER JOIN alerts a ON a.id = ar.alert_id "
+                    + "WHERE a.user_id = ? AND ar.alert_id IN (";
 
     private final DatabaseConnection databaseConnection;
 
@@ -178,6 +186,36 @@ public class JdbcAlertDao implements AlertDao {
         } catch (SQLException ex) {
             throw new IllegalStateException("Failed to update alert status", ex);
         }
+    }
+
+    @Override
+    public Map<Integer, List<AlertRecipient>> findRecipientsByAlertIds(int userId, List<Integer> alertIds) {
+        if (alertIds == null || alertIds.isEmpty()) {
+            return Map.of();
+        }
+        String placeholders = String.join(", ", Collections.nCopies(alertIds.size(), "?"));
+        String sql = SQL_FIND_RECIPIENTS_BY_ALERT_IDS_PREFIX
+                + placeholders
+                + ") ORDER BY ar.alert_id ASC, ar.id ASC";
+
+        Map<Integer, List<AlertRecipient>> grouped = new LinkedHashMap<>();
+        try (Connection conn = databaseConnection.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            for (int i = 0; i < alertIds.size(); i++) {
+                stmt.setInt(i + 2, alertIds.get(i));
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    AlertRecipient recipient = mapRecipientRow(rs);
+                    grouped.computeIfAbsent(recipient.getAlertId(), ignored -> new ArrayList<>())
+                            .add(recipient);
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to load recipients for exported alerts", ex);
+        }
+        return grouped;
     }
 
     private List<AlertRecipient> loadRecipients(Connection conn, int alertId) throws SQLException {

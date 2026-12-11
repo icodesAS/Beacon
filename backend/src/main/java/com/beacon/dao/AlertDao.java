@@ -6,6 +6,7 @@ import com.beacon.model.AlertStatus;
 import com.beacon.model.EmergencyCategory;
 import java.sql.Connection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -24,6 +25,8 @@ public interface AlertDao {
     Optional<Alert> findByIdAndUserId(int id, int userId);
 
     List<Alert> findAllByUserId(int userId);
+
+    Map<Integer, List<AlertRecipient>> findRecipientsByAlertIds(int userId, List<Integer> alertIds);
 
     boolean updateStatusByIdAndUserId(int id, int userId, AlertStatus status);
 }

@@ -210,81 +210,152 @@ export default function AlertDetailPage() {
               </CardContent>
             </Card>
 
-            {/* Status Timeline */}
+            {/* Activity / Status Timeline */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Status Timeline</CardTitle>
+                <CardTitle className="text-base">Activity Timeline</CardTitle>
               </CardHeader>
               <CardContent>
-                <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-                  <li className="flex items-center gap-2 text-sm">
-                    <Clock
-                      className="h-4 w-4 text-[var(--info)]"
-                      aria-hidden="true"
-                    />
-                    <span className="font-medium">Created</span>
-                  </li>
-                  <li
-                    className="hidden h-px flex-1 bg-[var(--border)] sm:block"
-                    aria-hidden="true"
-                  />
-                  <li className="flex items-center gap-2 text-sm">
-                    <ShieldCheck
-                      className={`h-4 w-4 ${
-                        alert.status === "CREATED"
-                          ? "text-[var(--text-muted)]"
-                          : "text-[var(--info)]"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={
-                        alert.status === "CREATED"
-                          ? "text-[var(--text-muted)]"
-                          : "font-medium"
-                      }
-                    >
-                      Sent
-                    </span>
-                  </li>
-                  <li
-                    className="hidden h-px flex-1 bg-[var(--border)] sm:block"
-                    aria-hidden="true"
-                  />
-                  <li className="flex items-center gap-2 text-sm">
-                    {alert.status === "CANCELLED" ? (
-                      <>
-                        <XCircle
-                          className="h-4 w-4 text-[var(--text-muted)]"
-                          aria-hidden="true"
-                        />
-                        <span className="font-medium line-through text-[var(--text-muted)]">
-                          Cancelled
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2
-                          className={`h-4 w-4 ${
-                            alert.status === "RESOLVED"
-                              ? "text-[var(--success)]"
-                              : "text-[var(--text-muted)]"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={
-                            alert.status === "RESOLVED"
-                              ? "font-medium text-[var(--success)]"
-                              : "text-[var(--text-muted)]"
-                          }
+                {alert.activity && alert.activity.length > 0 ? (
+                  <ol className="space-y-4">
+                    {alert.activity.map((entry) => {
+                      const isResolved =
+                        entry.action === "STATUS_CHANGED" &&
+                        entry.newStatus === "RESOLVED";
+                      const isCancelled =
+                        entry.action === "STATUS_CHANGED" &&
+                        entry.newStatus === "CANCELLED";
+                      const isCreated = entry.action === "ALERT_CREATED";
+
+                      return (
+                        <li
+                          key={entry.id}
+                          className="flex items-start gap-3 text-sm"
                         >
-                          Resolved
-                        </span>
-                      </>
-                    )}
-                  </li>
-                </ol>
+                          <span className="mt-0.5 shrink-0">
+                            {isResolved ? (
+                              <CheckCircle2
+                                className="h-4 w-4 text-[var(--success)]"
+                                aria-hidden="true"
+                              />
+                            ) : isCancelled ? (
+                              <XCircle
+                                className="h-4 w-4 text-[var(--text-muted)]"
+                                aria-hidden="true"
+                              />
+                            ) : isCreated ? (
+                              <ShieldCheck
+                                className="h-4 w-4 text-[var(--info)]"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Clock
+                                className="h-4 w-4 text-[var(--text-muted)]"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                              <span
+                                className={`font-medium ${
+                                  isResolved
+                                    ? "text-[var(--success)]"
+                                    : isCancelled
+                                      ? "text-[var(--text-muted)]"
+                                      : ""
+                                }`}
+                              >
+                                {entry.label}
+                              </span>
+                              <time
+                                dateTime={entry.createdAt}
+                                className="text-xs text-[var(--text-muted)]"
+                              >
+                                {new Date(entry.createdAt).toLocaleString()}
+                              </time>
+                            </div>
+                            {entry.details && (
+                              <p className="text-xs text-[var(--text-muted)] break-words">
+                                {entry.details}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+                    <li className="flex items-center gap-2 text-sm">
+                      <Clock
+                        className="h-4 w-4 text-[var(--info)]"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium">Created</span>
+                    </li>
+                    <li
+                      className="hidden h-px flex-1 bg-[var(--border)] sm:block"
+                      aria-hidden="true"
+                    />
+                    <li className="flex items-center gap-2 text-sm">
+                      <ShieldCheck
+                        className={`h-4 w-4 ${
+                          alert.status === "CREATED"
+                            ? "text-[var(--text-muted)]"
+                            : "text-[var(--info)]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={
+                          alert.status === "CREATED"
+                            ? "text-[var(--text-muted)]"
+                            : "font-medium"
+                        }
+                      >
+                        Sent
+                      </span>
+                    </li>
+                    <li
+                      className="hidden h-px flex-1 bg-[var(--border)] sm:block"
+                      aria-hidden="true"
+                    />
+                    <li className="flex items-center gap-2 text-sm">
+                      {alert.status === "CANCELLED" ? (
+                        <>
+                          <XCircle
+                            className="h-4 w-4 text-[var(--text-muted)]"
+                            aria-hidden="true"
+                          />
+                          <span className="font-medium line-through text-[var(--text-muted)]">
+                            Cancelled
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2
+                            className={`h-4 w-4 ${
+                              alert.status === "RESOLVED"
+                                ? "text-[var(--success)]"
+                                : "text-[var(--text-muted)]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={
+                              alert.status === "RESOLVED"
+                                ? "font-medium text-[var(--success)]"
+                                : "text-[var(--text-muted)]"
+                            }
+                          >
+                            Resolved
+                          </span>
+                        </>
+                      )}
+                    </li>
+                  </ol>
+                )}
               </CardContent>
             </Card>
 

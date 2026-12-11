@@ -12,15 +12,20 @@ import com.beacon.model.AlertStatus;
 import com.beacon.model.EmergencyCategory;
 import com.beacon.model.EmergencyContact;
 import com.beacon.service.comparator.AlertByNewestFirst;
+import com.beacon.util.LruCache;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,23 +34,60 @@ import org.springframework.stereotype.Service;
 @Service
 public class StatsService {
 
+    private static final int CACHE_CAPACITY = 100;
+    private static final Duration CACHE_TTL = Duration.ofSeconds(60);
+
+    public record StatsKey(int userId, ZoneId zone) {}
+
+    private record CachedStats(StatsSummaryResponse summary, Instant cachedAt) {}
+
     private final AlertDao alertDao;
     private final ContactDao contactDao;
+    private final Clock clock;
+    private final LruCache<StatsKey, CachedStats> cache = new LruCache<>(CACHE_CAPACITY);
 
+    @Autowired
     public StatsService(AlertDao alertDao, ContactDao contactDao) {
+        this(alertDao, contactDao, Clock.systemUTC());
+    }
+
+    StatsService(AlertDao alertDao, ContactDao contactDao, Clock clock) {
         this.alertDao = alertDao;
         this.contactDao = contactDao;
+        this.clock = clock;
     }
 
     public StatsSummaryResponse getSummary(int userId) {
+        return getSummary(userId, ZoneOffset.UTC);
+    }
+
+    public void invalidateUser(int userId) {
+        cache.removeIf(key -> key.userId() == userId);
+    }
+
+    public StatsSummaryResponse getSummary(int userId, ZoneId zone) {
+        ZoneId effectiveZone = zone != null ? zone : ZoneOffset.UTC;
+        StatsKey cacheKey = new StatsKey(userId, effectiveZone);
+        Instant now = clock.instant();
+
+        CachedStats cached = cache.get(cacheKey);
+        if (cached != null) {
+            Duration age = Duration.between(cached.cachedAt(), now);
+            // Ignore stale or future-stamped entries beyond the 60-second TTL
+            if (!age.isNegative() && age.compareTo(CACHE_TTL) < 0) {
+                return cached.summary();
+            }
+        }
+
         List<Alert> alerts = alertDao.findAllByUserId(userId);
         List<EmergencyContact> contacts = contactDao.findAllByUserId(userId);
 
         int totalAlerts = alerts.size();
         int contactCount = contacts.size();
 
-        YearMonth currentMonth = YearMonth.now(ZoneOffset.UTC);
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        // Use caller's requested time zone so month/day boundaries match the user's local clock
+        YearMonth currentMonth = YearMonth.now(clock.withZone(effectiveZone));
+        LocalDate today = LocalDate.now(clock.withZone(effectiveZone));
         LocalDate windowStart = today.minusDays(29);
 
         int alertsThisMonth = 0;
@@ -71,12 +113,12 @@ public class StatsService {
             }
             Instant createdAt = alert.getCreatedAt();
             if (createdAt != null) {
-                LocalDate utcDate = createdAt.atZone(ZoneOffset.UTC).toLocalDate();
-                if (YearMonth.from(utcDate).equals(currentMonth)) {
+                LocalDate localDate = createdAt.atZone(effectiveZone).toLocalDate();
+                if (YearMonth.from(localDate).equals(currentMonth)) {
                     alertsThisMonth++;
                 }
-                if (!utcDate.isBefore(windowStart) && !utcDate.isAfter(today)) {
-                    dailyCounts.put(utcDate, dailyCounts.getOrDefault(utcDate, 0) + 1);
+                if (!localDate.isBefore(windowStart) && !localDate.isAfter(today)) {
+                    dailyCounts.put(localDate, dailyCounts.getOrDefault(localDate, 0) + 1);
                 }
             }
         }
@@ -116,7 +158,7 @@ public class StatsService {
             last30Days.add(new DailyCount(entry.getKey().toString(), entry.getValue()));
         }
 
-        return new StatsSummaryResponse(
+        StatsSummaryResponse summary = new StatsSummaryResponse(
                 totalAlerts,
                 alertsThisMonth,
                 contactCount,
@@ -124,5 +166,7 @@ public class StatsService {
                 byCategory,
                 byStatus,
                 last30Days);
+        cache.put(cacheKey, new CachedStats(summary, now));
+        return summary;
     }
 }

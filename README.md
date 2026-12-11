@@ -24,11 +24,17 @@ beacon/
 
 ### 1. Database Setup (MySQL 8)
 
-Create the `beacon` schema and load the demo seed data on your local MySQL 8 server:
+**Fresh installation:** create the `beacon` schema and load the demo seed data on your local MySQL 8 server:
 
 ```bash
 mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seed.sql
+```
+
+**Upgrading an existing V1 database (run once):** apply the V2 migration (`audit_log`, CHECK constraints, and duplicate-check index) before restarting the backend:
+
+```bash
+mysql -u root -p < database/upgrade_v2.sql
 ```
 
 ### 2. Backend Setup (`backend/`)
@@ -106,18 +112,28 @@ npm run build
 | `POST` | `/api/auth/login` | Public | Log in and start an `HttpOnly` session |
 | `POST` | `/api/auth/logout` | Session | Invalidate current session |
 | `GET` | `/api/auth/me` | Session | Get current logged-in user |
-| `GET` | `/api/contacts` | Session | List user's contacts (optional `?q=` search) |
+| `GET` | `/api/contacts` | Session | List user's contacts (optional `?search=` filter) |
 | `POST` | `/api/contacts` | Session | Add emergency contact (max 10, unique phone) |
 | `PUT` | `/api/contacts/{id}` | Session | Update an emergency contact |
 | `DELETE` | `/api/contacts/{id}` | Session | Delete an emergency contact |
-| `GET` | `/api/alerts` | Session | List alerts with `category`, `status`, `q`, `sort`, `page`, `size` |
+| `GET` | `/api/alerts` | Session | List alerts with `category`, `status`, `search`, `sort`, `page`, `size` |
+| `GET` | `/api/alerts/attention` | Session | List open `SENT` alerts prioritized by urgency and wait time (`?limit=5`) |
+| `GET` | `/api/alerts/export` | Session | Export filtered alerts as CSV (UTF-8 BOM, CSV-injection safe) |
 | `POST` | `/api/alerts` | Session | Create & dispatch simulated SOS (2m duplicate check, JDBC tx) |
-| `GET` | `/api/alerts/{id}` | Session | Get alert details and notified recipients |
+| `GET` | `/api/alerts/{id}` | Session | Get alert details, notified recipients, and audit activity timeline |
 | `PATCH` | `/api/alerts/{id}/status` | Session | Mark a `SENT` alert as `RESOLVED` or `CANCELLED` |
-| `GET` | `/api/stats/summary` | Session | Dashboard counts, category/status breakdowns, and 30-day trend |
+| `GET` | `/api/stats/summary` | Session | Dashboard counts, category/status breakdowns, and 30-day trend (`?tz=` IANA zone) |
 
 Interactive API documentation is available at `http://localhost:8080/swagger-ui.html` when the backend is running.
 
+## V2 Upgrades
+
+- **Needs Attention Queue:** Dashboard card powered by a Java `PriorityQueue` showing open `SENT` alerts by urgency (`P1`–`P4`) and wait duration.
+- **Audit Activity Timeline:** `audit_log` table populated via a custom Observer pattern (`AlertEventPublisher`), displayed on each alert detail page.
+- **Filtered CSV Export:** One-click CSV export on Alert History using a bulk SQL `IN (?, ...)` query, UTF-8 BOM, and formula-injection escaping.
+- **Time-Zone Aware Stats & LRU Cache:** Dashboard stats honor the caller's IANA time zone (`?tz=`) and cache results in a thread-safe 60s-TTL `LruCache`.
+- **Keyboard Accessibility & Hardening:** Custom `useFocusTrap` hook on modals and SOS countdown, idempotent `/api/auth/logout` (`204`), and structured `400 VALIDATION_FAILED` responses for bad enums/queries/JSON.
+
 ## Architecture & Flow Diagrams
 
-See [docs/diagrams.md](docs/diagrams.md) for the **Class Diagram**, **ER Diagram**, and **SOS Dispatch Flow Diagram**.
+See [docs/diagrams.md](docs/diagrams.md) for the **Class Diagram**, **ER Diagram**, and **SOS Dispatch Flow Diagram**. See [docs/specs/07-v2-upgrade.md](docs/specs/07-v2-upgrade.md) for full V2 upgrade notes.

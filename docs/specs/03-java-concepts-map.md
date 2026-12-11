@@ -8,13 +8,15 @@ This file shows exactly where each concept your teacher listed appears in the co
 BaseEntity (abstract)      id, createdAt
   ├── User                 fullName, email, passwordHash
   ├── EmergencyContact     userId, name, phone, relation
-  └── Alert                userId, category, priority, message, locationText, status, updatedAt, recipients
+  ├── Alert                userId, category, priority, message, locationText, status, updatedAt, recipients
+  └── AuditEntry           alertId, userId, action, oldStatus, newStatus, details
 
 AlertRecipient             alertId, contactName, contactPhone, contactRelation, notifiedAt
 
 enum EmergencyCategory     MEDICAL(1), FIRE(1), ACCIDENT(2), HARASSMENT(2), NATURAL_DISASTER(2), THEFT(3), OTHER(4)
 enum AlertStatus           CREATED, SENT, RESOLVED, CANCELLED
 enum Relation              PARENT, SIBLING, FRIEND, NEIGHBOR, DOCTOR, OTHER
+enum AlertSortOption       NEWEST, OLDEST, PRIORITY (strategy holding each Comparator)
 ```
 
 `EmergencyCategory` holds its own priority number and a display name, so the priority rule lives in one place.
@@ -82,3 +84,15 @@ The DAO returns all of one user's alerts (a small list per person). The **servic
 - Validators: good and bad names, emails, passwords and phone numbers.
 - Stats grouping with a small fixed list of alerts.
 - `SimulatedAlertSender` returns one recipient per contact.
+
+## 9. V2 Java & DSA Additions
+
+| Concept | Where it is used | File Path & Method / Class |
+|---|---|---|
+| **Strategy via Enum** | Each enum constant owns its `Comparator<Alert>`, replacing switch-case selection. | `service/comparator/AlertSortOption.java` (`fromString()`, `getComparator()`), called in `AlertService.filterAndSortAlerts()` |
+| **PriorityQueue (Min-Heap)** | Orders open `SENT` alerts by urgency (`priority ASC`, oldest `createdAt`, `id ASC`) and polls top `N`. | `service/comparator/AlertNeedsAttentionOrder.java`, `AlertService.getNeedsAttention()` |
+| **Observer Pattern** | Decouples post-commit alert events from side effects; failing listeners are caught and logged without breaking SOS. | `service/event/{AlertEvent,AlertEventListener,AlertEventPublisher,AuditLogListener,StatsCacheInvalidator}.java` (`AlertEventPublisher.publish()`), invoked in `AlertService.createAlert()` & `updateAlertStatus()` |
+| **LRU Cache (`LinkedHashMap`)** | Thread-safe bounded cache (`accessOrder = true`, `removeEldestEntry`) with 60s TTL via injected `Clock`, invalidated per user on events. | `util/LruCache.java` (`get()`, `put()`, `removeIf()`), `service/StatsService.java` (`getSummary()`, `invalidateUser()`) |
+| **Inheritance + Audit Trail** | `AuditEntry` extends `BaseEntity` to record creation & status changes scoped by `user_id`. | `model/AuditEntry.java`, `dao/JdbcAuditLogDao.java` (`insert()`, `findByAlertIdAndUserId()`), `AlertService.getAlertActivity()` |
+| **Bulk SQL `IN (...)` + CSV Escaping** | Loads recipients for all exported alerts in a single `PreparedStatement`, writes UTF-8 BOM, quotes text, and blocks formula injection (`=+ - @`). | `dao/JdbcAlertDao.java` (`findRecipientsByAlertIds()`), `service/AlertService.java` (`exportAlertsCsv()`, `formatCsvCell()`) |
+| **Time Zone + Clock Abstraction** | Optional `?tz=` IANA zone for month/30-day windows and deterministic `Clock` unit testing. | `controller/StatsController.java` (`getSummary()`), `service/StatsService.java` (`getSummary(int, ZoneId)`) |

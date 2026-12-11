@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.beacon.exception.ValidationException;
+import com.beacon.model.AlertStatus;
+import com.beacon.model.EmergencyCategory;
+import com.beacon.model.Relation;
 import org.junit.jupiter.api.Test;
 
 class InputValidatorTest {
@@ -70,5 +73,36 @@ class InputValidatorTest {
         assertTrue(ex.getFieldErrors().containsKey("name"));
         assertTrue(ex.getFieldErrors().containsKey("phone"));
         assertTrue(ex.getFieldErrors().containsKey("relation"));
+    }
+
+    @Test
+    void validateAlertCreateAcceptsValidInputAndCollectsFieldErrors() {
+        assertDoesNotThrow(() -> InputValidator.validateAlertCreate("MEDICAL", "Need urgent help", null));
+        assertDoesNotThrow(() -> InputValidator.validateAlertCreate("fire", "Smoke in hall", "Block B"));
+
+        ValidationException ex = assertThrows(
+                ValidationException.class,
+                () -> InputValidator.validateAlertCreate("BAD_CAT", "Hi", "x".repeat(101)));
+        assertTrue(ex.getFieldErrors().containsKey("category"));
+        assertTrue(ex.getFieldErrors().containsKey("message"));
+        assertTrue(ex.getFieldErrors().containsKey("locationText"));
+    }
+
+    @Test
+    void enumFromStringThrowsValidationExceptionWithFieldError() {
+        ValidationException catEx = assertThrows(
+                ValidationException.class, () -> EmergencyCategory.fromString("NOPE"));
+        assertEquals("VALIDATION_FAILED", catEx.getCode());
+        assertTrue(catEx.getFieldErrors().containsKey("category"));
+
+        ValidationException statusEx = assertThrows(
+                ValidationException.class, () -> AlertStatus.fromString(""));
+        assertEquals("VALIDATION_FAILED", statusEx.getCode());
+        assertTrue(statusEx.getFieldErrors().containsKey("status"));
+
+        ValidationException relEx = assertThrows(
+                ValidationException.class, () -> Relation.fromString("COUSIN"));
+        assertEquals("VALIDATION_FAILED", relEx.getCode());
+        assertTrue(relEx.getFieldErrors().containsKey("relation"));
     }
 }

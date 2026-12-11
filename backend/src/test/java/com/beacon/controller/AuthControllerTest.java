@@ -67,4 +67,19 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Aarav Sharma"));
     }
+
+    @Test
+    void logoutWithoutSessionAndRepeatedReturns204() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionConstants.USER_ID_ATTR, 1);
+
+        mockMvc.perform(post("/api/auth/logout").session(session))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+    }
 }

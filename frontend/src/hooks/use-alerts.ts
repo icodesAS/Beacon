@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api";
+import { apiDownload, apiFetch } from "@/lib/api";
 import type {
   Alert,
   AlertListParams,
@@ -42,10 +42,33 @@ export function useAlerts(params: AlertListParams = {}) {
   });
 }
 
+export function useNeedsAttention(limit = 5) {
+  return useQuery<Alert[]>({
+    queryKey: ["alerts", "attention", limit],
+    queryFn: () => apiFetch<Alert[]>(`/api/alerts/attention?limit=${limit}`),
+  });
+}
+
+export function downloadAlertsCsv(params: Omit<AlertListParams, "page" | "size">) {
+  const today = new Date().toISOString().slice(0, 10);
+  return apiDownload(
+    `/api/alerts/export${buildAlertsQueryString(params)}`,
+    `beacon-alerts-${today}.csv`
+  );
+}
+
 export function useStatsSummary() {
+  const timeZone =
+    typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+      : "UTC";
+
   return useQuery<StatsSummary>({
-    queryKey: ["stats", "summary"],
-    queryFn: () => apiFetch<StatsSummary>("/api/stats/summary"),
+    queryKey: ["stats", "summary", timeZone],
+    queryFn: () =>
+      apiFetch<StatsSummary>(
+        `/api/stats/summary?tz=${encodeURIComponent(timeZone)}`
+      ),
   });
 }
 

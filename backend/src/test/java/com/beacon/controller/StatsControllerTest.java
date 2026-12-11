@@ -13,6 +13,8 @@ import com.beacon.dto.StatsSummaryResponse.StatusCount;
 import com.beacon.security.SessionConstants;
 import com.beacon.service.StatsService;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +50,7 @@ class StatsControllerTest {
                 List.of(new StatusCount("SENT", 4)),
                 List.of(new DailyCount("2026-01-15", 1)));
 
-        when(statsService.getSummary(7)).thenReturn(summary);
+        when(statsService.getSummary(7, ZoneOffset.UTC)).thenReturn(summary);
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(SessionConstants.USER_ID_ATTR, 7);
@@ -62,5 +64,23 @@ class StatsControllerTest {
                 .andExpect(jsonPath("$.byCategory[0].category").value("MEDICAL"))
                 .andExpect(jsonPath("$.byStatus[0].status").value("SENT"))
                 .andExpect(jsonPath("$.last30Days[0].date").value("2026-01-15"));
+    }
+
+    @Test
+    void getSummaryValidatesTimeZoneParam() throws Exception {
+        StatsSummaryResponse summary = new StatsSummaryResponse(
+                0, 0, 0, null, List.of(), List.of(), List.of());
+        when(statsService.getSummary(7, ZoneId.of("Asia/Kolkata"))).thenReturn(summary);
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionConstants.USER_ID_ATTR, 7);
+
+        mockMvc.perform(get("/api/stats/summary").session(session).param("tz", "Asia/Kolkata"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/stats/summary").session(session).param("tz", "Invalid/Zone"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors.tz").exists());
     }
 }

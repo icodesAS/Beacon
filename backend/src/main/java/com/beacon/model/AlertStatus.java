@@ -1,6 +1,8 @@
 package com.beacon.model;
 
+import com.beacon.exception.ValidationException;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Lifecycle statuses for an SOS alert with explicit state transition rules.
@@ -25,8 +27,16 @@ public enum AlertStatus {
 
     public static AlertStatus fromString(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Status is required.");
+            throw new ValidationException(
+                    "Please select a valid alert status.",
+                    Map.of("status", "Please select a valid alert status."));
         }
-        return AlertStatus.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        try {
+            return AlertStatus.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException(
+                    "Please select a valid alert status.",
+                    Map.of("status", "Please select a valid alert status."));
+        }
     }
 }

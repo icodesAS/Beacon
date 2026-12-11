@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateAlert } from "@/hooks/use-alerts";
 import { useContacts } from "@/hooks/use-contacts";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ApiError } from "@/lib/api";
 import { SOS_TEMPLATES } from "@/lib/templates";
 import { sosMessageSchema } from "@/lib/validation";
@@ -97,6 +98,9 @@ export default function SosPage() {
   const [sentAlert, setSentAlert] = useState<Alert | null>(null);
 
   const isSubmittingRef = useRef(false);
+  const countdownRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(isCountingDown, countdownRef);
 
   const selectedMeta: CategoryMeta | undefined = CATEGORY_LIST.find(
     (c) => c.value === selectedCategory
@@ -702,6 +706,12 @@ export default function SosPage() {
 
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Link
+                      href={`/history/${sentAlert.id}`}
+                      className="inline-flex h-11 items-center justify-center rounded-[8px] bg-[var(--info)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
+                    >
+                      View alert
+                    </Link>
+                    <Link
                       href="/dashboard"
                       className="inline-flex h-11 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-raised)] px-4 text-sm font-medium text-[var(--text)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
                     >
@@ -732,9 +742,11 @@ export default function SosPage() {
       {/* 10-Second Countdown Overlay */}
       {isCountingDown && (
         <div
+          ref={countdownRef}
           role="dialog"
           aria-modal="true"
           aria-label="SOS countdown"
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-6 text-white backdrop-blur-sm"
         >
           <Badge variant="danger" className="mb-6">

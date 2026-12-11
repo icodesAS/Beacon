@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   RefreshCw,
   Search,
   Siren,
@@ -12,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useAlerts } from "@/hooks/use-alerts";
+import { downloadAlertsCsv, useAlerts } from "@/hooks/use-alerts";
 import {
   CATEGORY_LIST,
   getCategoryMeta,
@@ -48,8 +50,23 @@ export default function HistoryPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<AlertSortOption>("newest");
   const [page, setPage] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const hasFilters = Boolean(category || status || search.trim());
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      await downloadAlertsCsv({ category, status, search, sort });
+      toast.success("Alerts exported to CSV.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not export alerts."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const { data, isLoading, isError, error, refetch } = useAlerts({
     category,
@@ -77,8 +94,18 @@ export default function HistoryPage() {
       <div className="space-y-6">
         {/* Filter & Sort Bar */}
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
             <CardTitle className="text-base">Filter &amp; Search</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleExportCsv()}
+              disabled={exporting}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {exporting ? "Exporting..." : "Export CSV"}
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

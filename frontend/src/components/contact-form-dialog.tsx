@@ -2,13 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCreateContact, useUpdateContact } from "@/hooks/use-contacts";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ApiError } from "@/lib/api";
 import { contactSchema, type ContactFormValues } from "@/lib/validation";
 import { RELATION_OPTIONS, type Contact } from "@/types/contact";
@@ -49,6 +50,9 @@ function ContactFormDialogInner({
   const nameId = useId();
   const phoneId = useId();
   const relationId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(true, dialogRef);
 
   const [formError, setFormError] = useState<string | null>(null);
   const createContact = useCreateContact();
@@ -122,9 +126,11 @@ function ContactFormDialogInner({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         className="w-full max-w-md rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
