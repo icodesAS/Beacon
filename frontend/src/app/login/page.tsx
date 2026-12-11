@@ -1,22 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
-import { Badge } from "@/components/ui/badge";
+import { BeaconArcField, BeaconMark } from "@/components/beacon-mark";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -53,127 +46,135 @@ export default function LoginPage() {
         body: JSON.stringify(values),
       });
       setUser(loggedIn);
-      toast.success("Welcome back!");
+      toast.success("Signed in.");
       router.replace("/dashboard");
     } catch (err) {
       if (err instanceof ApiError) {
         setFormError(err.message);
       } else {
-        setFormError("Unable to sign in right now. Please try again.");
+        setFormError("Unable to sign in right now. Check your connection and try again.");
       }
     }
   };
 
   return (
-    <main className="flex flex-1 items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#EF44441A] text-[var(--sos)] border border-[#EF444440]">
-            <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+    <main className="grid min-h-screen bg-[var(--bg)] text-[var(--text)] lg:grid-cols-2">
+      {/* Left: Form */}
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
+        <div className="mx-auto w-full max-w-[380px] space-y-8">
+          <div className="flex items-center gap-2.5 text-[var(--text)]">
+            <BeaconMark className="h-6 w-6" />
+            <span className="text-[17px] font-semibold tracking-tight">Beacon</span>
           </div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">Beacon</h1>
-            <Badge variant="neutral">Simulation only</Badge>
+
+          <div className="space-y-2">
+            <h1 className="text-[24px] font-semibold leading-tight tracking-tight">
+              Sign in to Beacon
+            </h1>
+            <p className="text-[15px] text-[var(--text-muted)]">
+              Enter your email and password to open your dashboard.
+            </p>
           </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Stay connected when it matters.
-          </p>
-        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Log in</CardTitle>
-            <CardDescription>
-              Sign in to manage your emergency contacts and alerts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-[8px] border border-[#EF444440] bg-[#EF44441A] px-3 py-2.5 text-sm text-[var(--sos)]"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="login-email">Email</Label>
-                <Input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={errors.email ? "login-email-error" : undefined}
-                  {...register("email")}
-                />
-                {errors.email && (
-                  <p id="login-email-error" className="text-xs text-[var(--sos)]">
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="login-password">Password</Label>
-                <div className="relative">
-                  <Input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    className="pr-11"
-                    aria-invalid={Boolean(errors.password)}
-                    aria-describedby={
-                      errors.password ? "login-password-error" : undefined
-                    }
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p id="login-password-error" className="text-xs text-[var(--sos)]">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full h-11 bg-[var(--info)] text-white border-transparent hover:opacity-90"
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[13px] text-[var(--sos-text)]"
               >
-                {isSubmitting && (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                )}
-                {isSubmitting ? "Signing in..." : "Log in"}
-              </Button>
-            </form>
+                {formError}
+              </div>
+            )}
 
-            <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
-              Don&apos;t have an account?{" "}
+            <div className="space-y-1.5">
+              <Label htmlFor="login-email">Email</Label>
+              <Input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
+                {...register("email")}
+              />
+              {errors.email && (
+                <p id="login-email-error" className="text-[13px] text-[var(--sos-text)]">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="login-password">Password</Label>
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="pr-11"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? "login-password-error" : undefined
+                  }
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <p id="login-password-error" className="text-[13px] text-[var(--sos-text)]">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={isSubmitting}
+              className="h-11 w-full"
+            >
+              {isSubmitting && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>{isSubmitting ? "Signing in..." : "Sign in"}</span>
+            </Button>
+          </form>
+
+          <div className="border-t border-[var(--border)] pt-5 flex flex-col gap-2">
+            <p className="text-[15px] text-[var(--text-muted)]">
+              Need an account?{" "}
               <Link
                 href="/register"
-                className="font-medium text-[var(--info)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)] rounded"
+                className="font-medium text-[var(--text)] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] rounded"
               >
                 Create account
               </Link>
             </p>
-          </CardContent>
-        </Card>
+            <p className="text-[13px] text-[var(--text-muted)] lg:hidden">
+              Simulation mode. No real messages are sent.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right: Quiet concentric arc field */}
+      <div className="relative hidden overflow-hidden border-l border-[var(--border)] bg-[var(--surface)] lg:flex lg:items-end lg:p-10">
+        <BeaconArcField className="absolute -right-12 -bottom-12 h-[540px] w-[540px] text-[var(--text)]" />
+        <p className="relative text-[13px] text-[var(--text-muted)]">
+          Simulation mode. No real messages are sent.
+        </p>
       </div>
     </main>
   );

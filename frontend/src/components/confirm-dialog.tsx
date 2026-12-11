@@ -53,7 +53,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
       onClick={() => {
         if (!isLoading) {
           onCancel();
@@ -67,11 +67,11 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl"
+        className="w-full max-w-md rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold leading-snug">
+          <h2 id={titleId} className="text-[17px] font-semibold leading-snug">
             {title}
           </h2>
           <Button
@@ -81,7 +81,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={isLoading}
             aria-label="Close dialog"
-            className="h-9 w-9 p-0 shrink-0"
+            className="h-9 w-9 shrink-0 p-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -89,7 +89,7 @@ export function ConfirmDialog({
 
         <p
           id={descriptionId}
-          className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed"
+          className="mt-2 text-[15px] leading-relaxed text-[var(--text-muted)]"
         >
           {description}
         </p>
@@ -106,7 +106,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant={variant === "danger" ? "danger" : "default"}
+            variant={variant === "danger" ? "danger" : "primary"}
             onClick={onConfirm}
             disabled={isLoading}
             className="min-h-[44px] sm:min-h-0"

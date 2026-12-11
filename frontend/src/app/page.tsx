@@ -17,8 +17,8 @@ export default function HomePage() {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
       <div className="w-full max-w-md space-y-4" aria-busy="true">
-        <div className="h-10 w-40 mx-auto animate-pulse rounded-[8px] bg-[var(--surface)]" />
-        <div className="h-48 w-full animate-pulse rounded-[12px] bg-[var(--surface)]" />
+        <div className="h-10 w-40 mx-auto animate-pulse rounded-[6px] bg-[var(--surface)]" />
+        <div className="h-48 w-full animate-pulse rounded-[10px] border border-[var(--border)] bg-[var(--surface)]" />
       </div>
     </main>
   );

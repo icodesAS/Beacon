@@ -25,7 +25,7 @@ export const CATEGORY_LIST: ReadonlyArray<CategoryMeta> = [
     label: "Medical",
     priority: 1,
     priorityLabel: "P1",
-    description: "Severe injury, chest pain, breathing trouble, or medical crisis",
+    description: "Injury, illness, someone unwell",
     badgeVariant: "danger",
     accentColor: "var(--sos)",
   },
@@ -34,7 +34,7 @@ export const CATEGORY_LIST: ReadonlyArray<CategoryMeta> = [
     label: "Fire",
     priority: 1,
     priorityLabel: "P1",
-    description: "Active fire, heavy smoke, or gas leak nearby",
+    description: "Active fire, heavy smoke, or gas leak",
     badgeVariant: "danger",
     accentColor: "var(--sos)",
   },
@@ -43,43 +43,43 @@ export const CATEGORY_LIST: ReadonlyArray<CategoryMeta> = [
     label: "Accident",
     priority: 2,
     priorityLabel: "P2",
-    description: "Road collision, fall, or urgent physical accident",
+    description: "Road collision, fall, or physical injury",
     badgeVariant: "warning",
-    accentColor: "var(--warning)",
+    accentColor: "var(--amber)",
   },
   {
     value: "HARASSMENT",
     label: "Harassment or Threat",
     priority: 2,
     priorityLabel: "P2",
-    description: "Feeling unsafe, being followed, or facing a direct threat",
+    description: "Feeling unsafe, followed, or threatened",
     badgeVariant: "warning",
-    accentColor: "var(--warning)",
+    accentColor: "var(--amber)",
   },
   {
     value: "NATURAL_DISASTER",
     label: "Natural Disaster",
     priority: 2,
     priorityLabel: "P2",
-    description: "Flooding, earthquake, storm damage, or evacuation need",
+    description: "Flood, storm, earthquake, or evacuation",
     badgeVariant: "warning",
-    accentColor: "var(--warning)",
+    accentColor: "var(--amber)",
   },
   {
     value: "THEFT",
     label: "Theft or Robbery",
     priority: 3,
     priorityLabel: "P3",
-    description: "Break-in, snatching, or stolen belongings",
+    description: "Break-in, snatching, or stolen property",
     badgeVariant: "info",
-    accentColor: "var(--info)",
+    accentColor: "var(--blue)",
   },
   {
     value: "OTHER",
     label: "Other",
     priority: 4,
     priorityLabel: "P4",
-    description: "Any other urgent situation where you need help",
+    description: "Any other urgent situation needing help",
     badgeVariant: "neutral",
     accentColor: "var(--text-muted)",
   },
@@ -186,21 +186,74 @@ export function formatRelativeTime(iso: string): string {
   }
   const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
   if (diffSeconds < 60) {
-    return "Just now";
+    return "just now";
   }
   const diffMinutes = Math.floor(diffSeconds / 60);
   if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
+    return diffMinutes === 1 ? "1 minute ago" : `${diffMinutes} minutes ago`;
   }
   const diffHours = Math.floor(diffMinutes / 60);
   if (diffHours < 24) {
-    return `${diffHours}h ago`;
+    return diffHours === 1 ? "1 hour ago" : `${diffHours} hours ago`;
   }
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 30) {
-    return `${diffDays}d ago`;
+    return diffDays === 1 ? "1 day ago" : `${diffDays} days ago`;
   }
   return date.toLocaleDateString();
+}
+
+export function getPriorityLabel(priority: number): string {
+  switch (priority) {
+    case 1:
+      return "Critical";
+    case 2:
+      return "High";
+    case 3:
+      return "Medium";
+    default:
+      return "Low";
+  }
+}
+
+export function getPriorityColor(priority: number): string {
+  switch (priority) {
+    case 1:
+      return "var(--sos)";
+    case 2:
+      return "var(--amber)";
+    case 3:
+      return "var(--blue)";
+    default:
+      return "var(--text-muted)";
+  }
+}
+
+export function getStatusLabel(status: AlertStatus): string {
+  switch (status) {
+    case "SENT":
+      return "Sent";
+    case "RESOLVED":
+      return "Resolved";
+    case "CANCELLED":
+      return "False alarm";
+    case "CREATED":
+    default:
+      return "Created";
+  }
+}
+
+export function getStatusDotColor(status: AlertStatus): string {
+  switch (status) {
+    case "SENT":
+      return "var(--amber)";
+    case "RESOLVED":
+      return "var(--green)";
+    case "CANCELLED":
+    case "CREATED":
+    default:
+      return "var(--text-muted)";
+  }
 }
 
 export function formatWaitDuration(iso: string): string {

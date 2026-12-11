@@ -88,7 +88,7 @@ function ContactFormDialogInner({
     try {
       if (isEditing) {
         await updateContact.mutateAsync({ id: contact.id, payload: values });
-        toast.success("Contact updated.");
+        toast.success("Contact saved.");
       } else {
         await createContact.mutateAsync(values);
         toast.success("Contact added.");
@@ -112,13 +112,13 @@ function ContactFormDialogInner({
         setFormError(err.message);
         return;
       }
-      setFormError("Could not save contact. Please try again.");
+      setFormError("Could not save the contact. Check your connection and try again.");
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
       onClick={() => {
         if (!isPending) {
           onClose();
@@ -131,12 +131,12 @@ function ContactFormDialogInner({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl"
+        className="w-full max-w-md rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold">
-            {isEditing ? "Edit Emergency Contact" : "Add Emergency Contact"}
+          <h2 id={titleId} className="text-[17px] font-semibold">
+            {isEditing ? "Edit contact" : "Add contact"}
           </h2>
           <Button
             type="button"
@@ -145,7 +145,7 @@ function ContactFormDialogInner({
             onClick={onClose}
             disabled={isPending}
             aria-label="Close dialog"
-            className="h-9 w-9 p-0 shrink-0"
+            className="h-9 w-9 shrink-0 p-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -155,7 +155,7 @@ function ContactFormDialogInner({
           {formError && (
             <div
               role="alert"
-              className="rounded-[8px] border border-[#EF444440] bg-[#EF44441A] px-3 py-2 text-sm text-[var(--sos)]"
+              className="rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-[13px] text-[var(--sos-text)]"
             >
               {formError}
             </div>
@@ -165,20 +165,20 @@ function ContactFormDialogInner({
             <Label htmlFor={nameId}>Name</Label>
             <Input
               id={nameId}
-              placeholder="e.g. Priya Nair"
+              placeholder="Priya Nair"
               aria-invalid={Boolean(errors.name)}
               disabled={isPending}
               {...register("name")}
             />
             {errors.name && (
-              <p className="text-xs text-[var(--sos)]">{errors.name.message}</p>
+              <p className="text-[13px] text-[var(--sos-text)]">{errors.name.message}</p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor={phoneId}>Mobile Number</Label>
+            <Label htmlFor={phoneId}>Mobile number</Label>
             <div className="flex items-center gap-2">
-              <span className="flex h-11 items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text-muted)]">
+              <span className="flex h-11 items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-[15px] tabular-nums text-[var(--text-muted)]">
                 +91
               </span>
               <Input
@@ -187,13 +187,14 @@ function ContactFormDialogInner({
                 inputMode="numeric"
                 maxLength={10}
                 placeholder="9876543210"
+                className="tabular-nums"
                 aria-invalid={Boolean(errors.phone)}
                 disabled={isPending}
                 {...register("phone")}
               />
             </div>
             {errors.phone && (
-              <p className="text-xs text-[var(--sos)]">{errors.phone.message}</p>
+              <p className="text-[13px] text-[var(--sos-text)]">{errors.phone.message}</p>
             )}
           </div>
 
@@ -203,7 +204,7 @@ function ContactFormDialogInner({
               id={relationId}
               aria-invalid={Boolean(errors.relation)}
               disabled={isPending}
-              className="flex h-11 w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-sm text-[var(--text)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--sos)]"
+              className="flex h-11 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-[15px] text-[var(--text)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--sos)]"
               {...register("relation")}
             >
               {RELATION_OPTIONS.map((opt) => (
@@ -213,7 +214,7 @@ function ContactFormDialogInner({
               ))}
             </select>
             {errors.relation && (
-              <p className="text-xs text-[var(--sos)]">
+              <p className="text-[13px] text-[var(--sos-text)]">
                 {errors.relation.message}
               </p>
             )}
@@ -231,13 +232,14 @@ function ContactFormDialogInner({
             </Button>
             <Button
               type="submit"
+              variant="primary"
               disabled={isPending}
-              className="min-h-[44px] bg-[var(--info)] text-white border-transparent hover:opacity-90 sm:min-h-0"
+              className="min-h-[44px] sm:min-h-0"
             >
               {isPending && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               )}
-              <span>{isEditing ? "Save Changes" : "Add Contact"}</span>
+              <span>{isEditing ? "Save changes" : "Add contact"}</span>
             </Button>
           </div>
         </form>

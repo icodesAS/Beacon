@@ -2,114 +2,75 @@
 
 ## 1. Design direction
 
-**Modern dark theme with red SOS accents.** Calm, serious and trustworthy, like a real safety product. Dark is the default. A light theme switch is available in the user menu.
+**Calm, restrained charcoal dark theme with daylight light theme and rare red SOS accents.** Built like a real safety utility rather than a generic card dashboard. Dark is default; a light theme toggle sits in the account menu.
 
-Rules that keep it looking professional:
-- **Red is rare.** Use red only for the SOS button, danger actions (delete, cancel) and high-priority badges. Everything else is neutral.
-- Lots of space, few colors, one clear action per screen.
-- Same spacing, corner radius and shadows everywhere.
-- A small badge "Simulation only" is always visible on SOS screens.
+Core design rules:
+- **Red is strictly scoped.** Red appears only on the SOS trigger button, the 10-second countdown ring, the `Critical` priority marker, and destructive actions (`Delete contact`, `Mark as false alarm`). Navigation links, borders, brand marks, and general icons never use red.
+- **Structure through space and hairlines.** Use `1px` hairline dividers and spacing for layout hierarchy. Box only the SOS readiness panel, Open alerts list, History table, Contacts list, and dialogs.
+- **Plain human language.** No uppercase code labels (`SENT`, `CANCELLED`, `P1`), no ALL CAPS headings, no middle-dot concatenations (`Medical · P1`), no `"Welcome back"` greetings, and no filler subtitles. Action buttons and confirmation toasts use identical wording.
+- **Simulation notice:** The plain sentence `"Simulation mode. No real messages are sent."` appears cleanly in the sidebar footer, mobile account menu, login/register arc panel, and SOS countdown screen (no pill badges).
 
 ## 2. Design tokens
 
-Use CSS variables (shadcn/ui style) so light and dark themes switch cleanly.
+CSS variables in `frontend/src/app/globals.css` drive both dark (`.dark`, default) and light (`:root`) themes, verified for `>= 4.5:1` WCAG AA text contrast:
 
-| Token | Dark | Light |
-|---|---|---|
-| Background | `#0B0F14` | `#F8FAFC` |
-| Surface (cards) | `#121821` | `#FFFFFF` |
-| Surface raised | `#1A2230` | `#F1F5F9` |
-| Border | `#1F2937` | `#E2E8F0` |
-| Text | `#E5E7EB` | `#0F172A` |
-| Muted text | `#9CA3AF` | `#64748B` |
-| SOS red | `#EF4444` (glow `#EF444455`) | `#DC2626` |
-| Success | `#22C55E` | `#16A34A` |
-| Warning | `#F59E0B` | `#D97706` |
-| Info | `#3B82F6` | `#2563EB` |
+| Token | Dark | Light | Purpose |
+|---|---|---|---|
+| `--bg` | `#16181D` | `#F4F5F7` | Page background |
+| `--surface` | `#1D2026` | `#FFFFFF` | Sidebar, boxed panels, table surface, dialogs |
+| `--surface-raised` | `#252932` | `#ECEEF2` | Inputs, hover states, stacked bar track, avatars |
+| `--border` | `#2C313A` | `#DDE0E6` | `1px` hairline borders and dividers |
+| `--text` | `#E8E9EC` | `#16181D` | Primary text |
+| `--text-muted` | `#9A9FA9` | `#5B616C` | Helper copy, timestamps, secondary text |
+| `--sos` / `--sos-text` | `#D4304A` / `#F2707F` | `#C42640` / `#C42640` | SOS button fill, destructive actions, `Critical` marker, form errors |
+| `--amber` / `--amber-text` | `#E3A83B` / `#E3A83B` | `#B7791F` / `#8F5A10` | Waiting / `Sent` status dot, `High` priority marker |
+| `--green` / `--green-text` | `#4CB38B` / `#4CB38B` | `#1F8A64` / `#187554` | Ready dot, `Resolved` status, success checkmarks |
+| `--blue` / `--blue-text` | `#6C9BF2` / `#6C9BF2` | `#2B6CB0` / `#2B6CB0` | Info focus ring, 30-day chart bars, `Medium` marker |
 
-- **Font:** Inter via `next/font`. Sizes: 12, 14 (body), 16, 20, 24, 32. Headings semi-bold.
-- **Radius:** 12px on cards, 8px on inputs and buttons.
-- **Category colors** (for badges and charts), soft and consistent: Medical red, Fire orange, Accident amber, Harassment purple, Natural Disaster teal, Theft blue, Other gray.
-- **Priority badges:** P1 red, P2 amber, P3 blue, P4 gray.
-- **Status badges:** CREATED gray, SENT blue, RESOLVED green, CANCELLED muted gray with strike style.
+- **Font:** `Atkinson Hyperlegible Next` via `next/font/google` (single font family across the app), with `font-variant-numeric: tabular-nums` on counts, counters, and times.
+- **Type scale (sentence case):** `13px` meta/captions, `15px` body, `17px` section titles, `24px` page titles, `44px` solely for the SOS countdown digit.
+- **Radius & borders:** `6px` for buttons, inputs, chips, and badges; `10px` for boxed panels, tables, and dialogs; `9999px` only for avatars and the round SOS trigger/countdown ring. `1px` hairline borders; zero gradients, zero glow, zero colored shadows.
+- **Brand mark:** Custom inline SVG concentric signal arcs (`BeaconMark`) used in navigation, `icon.svg` favicon, SOS readiness button arcs, countdown ring, and split-screen auth backdrop (`BeaconArcField`).
+- **Priority markers:** `1 Critical` (red dot/bar), `2 High` (amber), `3 Medium` (blue), `4 Low` (muted gray).
+- **Status indicators:** `Sent` (amber dot), `Resolved` (green dot), `False alarm` (muted dot).
 
 ## 3. Layout
 
-- **Desktop:** left sidebar (Dashboard, Send SOS, Contacts, History) and a top bar with the page title, theme switch and user menu (name, logout). Content is centered, max width about 1100px.
-- **Phone:** top bar plus a **bottom tab bar** with the same four items. The SOS tab is a larger red round button in the middle.
-- Mobile first: every screen must work at 360px width.
+- **Desktop:** `232px` left sidebar (`BeaconMark` + `Beacon`, compact red `"Send SOS"` button, neutral `Dashboard` / `Contacts` / `History` nav links with a left active indicator, and footer with user initials avatar, name, account menu for theme toggle & `Log out`, plus `"Simulation mode. No real messages are sent."`). Top bar displays only the `24px` page title. Content max width `1080px`.
+- **Phone (`360px`–`390px`):** Top bar with compact mark, title, and user initials menu button; fixed bottom tab bar with `Dashboard`, centered round red SOS button, `Contacts`, and `History` (`>= 44px` tap targets).
 
 ## 4. Screens
 
-### Login and Register
-Centered card on the dark background with the app name and one line of text ("Stay connected when it matters."). Show/hide password button. Inline errors under fields. A clear button loading state. Links between login and register.
+### Login and Register (`/login`, `/register`)
+Two-column desktop layout (`lg:grid-cols-2`): form on the left (`"Sign in to Beacon"` / `"Create your Beacon account"`, show/hide password toggle, inline errors linked via `aria-describedby`, `devIndicators: false`), and a quiet large crop of concentric beacon arcs on the right with `"Simulation mode. No real messages are sent."` (no marketing tagline).
 
-### Dashboard
-- Greeting with the user's name.
-- Big **SOS card** with a large red button (soft pulsing glow, stops with reduced-motion setting). If there are no contacts, the card shows "Add a contact to enable SOS" with a button.
-- Four stat cards: Total alerts, This month, Contacts, Last alert (relative time like "2 days ago").
-- Charts: **Alerts by category** (donut), **Last 30 days** (bar or area chart), **Status breakdown** (small horizontal bars or donut).
-- Recent alerts: last 5 in a compact list, with "View all".
+### Dashboard (`/dashboard`)
+Two columns on desktop (`1fr` + `296px`):
+- **Left column:**
+  - **SOS Readiness panel:** `112px` round concentric-arc `"Send SOS"` button alongside plain status (`"Ready. N contacts will be alerted."` or `"Add a contact to enable SOS"`) and `"Starts a 10-second countdown. You can cancel."`.
+  - **Summary sentence:** Single unboxed line below the panel (e.g. `"36 alerts in total, 24 this month. The last one was Medical, 2 hours ago."`). No stat cards.
+  - **Open alerts:** Boxed triage list with count (`Open alerts (N)`), subtitle `"Alerts that are still open, most urgent first."`, thin left priority bar, category name, priority marker, one-line message, `"waiting Xh Ym"`, and `View` + `Mark as resolved` buttons. Empty state: `"No open alerts."`
+- **Right column:** Unboxed hairline Contacts list with initial avatars, name, relation, formatted phone, `"x of 10"`, and `"Manage contacts"` link.
+- **Activity section (bottom, unboxed):** Wide 30-day bar chart (`Recharts` with axis + tooltip), category proportion bars, and a single horizontal stacked status split bar (`Sent`, `Resolved`, `False alarm`) with legend. No donut charts.
 
-### Contacts
-- Header with search box and "Add contact" button. Counter "3 of 10".
-- Contact cards (phone) or table (desktop): avatar circle with initials, name, relation badge, formatted phone, edit and delete icons.
-- Add and edit in a **dialog** with the form. Delete shows a confirm dialog.
-- Empty state: friendly icon, "No contacts yet", add button.
+### Contacts (`/contacts`)
+Single toolbar with search input, `"x of 10 saved"` counter, and `"Add contact"` button. Hairline-bordered contact rows with initials avatar, name, relation, `+91` formatted phone, edit and delete icon buttons, add/edit `ContactFormDialog`, and destructive `ConfirmDialog` (`"Delete contact"`).
 
-### Send SOS (a guided flow in one page)
-1. **Choose category:** 7 large selectable cards with icons and a small priority tag. Medical and Fire appear first.
-2. **Message:** template chips for the chosen category (tap to fill), a text area with character counter (5 to 300), optional location field. The user can edit any template.
-3. **Review:** summary card showing category, message, location, and the list of contacts who will be notified. Button: "Send SOS" (red).
-4. **Duplicate warning dialog (only if the server says so):** "You sent a similar alert 1 minute ago. Send again?" with "Send anyway" and "Go back".
-5. **Countdown screen:** full-screen dark overlay, a large circular ring counting down from **10 to 0**, text "Sending SOS in 7...", and a big, easy **Cancel** button. Pressing Cancel returns to the review step with nothing sent. Pressing Escape also cancels.
-6. **Success screen:** green check animation, "SOS sent (simulated)", time, and the list of contacts appearing one by one with check marks. Buttons: "View alert" and "Back to dashboard".
+### Send SOS (`/sos`)
+1. **Choose category:** 7 hairline-divided rows (Medical and Fire first) showing name, one-line symptom hint, and priority word.
+2. **Message:** Category header with priority marker, template chips (`lib/templates.ts`), `5–300` character textarea with live counter, optional location input.
+3. **Review:** Plain summary showing category, priority, message, location, and contacts who will be alerted, plus red `"Send SOS"` button.
+4. **Duplicate warning dialog (if server returns `409`):** `"Similar alert sent recently"` with `"Send anyway"` and `"Go back"`.
+5. **Countdown screen:** Calm full-screen `#16181D` overlay with concentric-arc `10` to `0` SVG ring, `aria-live="polite"` status, and large `"Cancel"` button (`Escape` also cancels without sending).
+6. **Success screen:** `"SOS sent (simulated)"`, time, category and priority, notified contact checkmarks, `"View alert"` and `"Back to dashboard"` buttons.
 
-The alert is only created on the server **after** the countdown ends. Cancelling during the countdown creates nothing.
+### History (`/history`) & Alert details (`/history/[id]`)
+- **History:** Single toolbar row (search, category filter, status filter using `Sent`/`Resolved`/`False alarm`, sort dropdown, `"Export CSV"` button), dense `44px` hairline desktop table (time with exact timestamp tooltip, category, priority marker, status dot + word, message, `View`), hairline list on phones, pagination.
+- **Alert details:** Top bar with category, priority marker, status indicator, and right-aligned `"Mark as resolved"` / `"Mark as false alarm"` buttons (only when `Sent`). Two columns below: message, location, and notified contacts on the left; audit-backed activity timeline on the right.
 
-### History
-- Filter bar: category dropdown, status dropdown, search box, sort dropdown (Newest, Oldest, Priority).
-- Table on desktop and cards on phone. Columns: date and time, category (with icon), priority badge, status badge, short message.
-- Pagination at the bottom. Empty state when there is no result ("No alerts match your filters" with a clear-filters button).
+## 5. Alert templates (`lib/templates.ts`), Motion, States & Accessibility
 
-### Alert details (`/history/[id]`)
-Header with category, status and priority. Full message, location, created and updated times. "Notified contacts" list. Actions (only when status is SENT): **Mark as resolved** and **Mark as false alarm**, each with a confirm dialog. A status timeline: Created, Sent, then Resolved or Cancelled.
-
-## 5. Alert templates (`lib/templates.ts`)
-
-Three short templates per category. Examples:
-
-- **Medical:** "I need urgent medical help. Please call me or come to my location as soon as you can." / "Someone near me needs urgent medical attention. Please call emergency services and me."
-- **Fire:** "There is a fire near me. I am trying to move to safety. Please call the fire service."
-- **Accident:** "I have been in an accident and need help. Please call me right away."
-- **Harassment or Threat:** "I feel unsafe and need help. Please call me or stay on the line with me."
-- **Natural Disaster:** "I am affected by a natural disaster nearby. I am trying to reach safety. Please check on me."
-- **Theft or Robbery:** "I have been robbed. I am safe but need help. Please call me."
-- **Other:** "I need help. Please call me as soon as possible."
-
-(Write all three variants per category in the code. Keep each under 150 characters.)
-
-## 6. Motion
-
-Short and calm (150 to 250 ms). Used for: dialogs, page changes, the SOS pulse, the countdown ring, the success check and contact list reveal. All motion is turned off when the user's system asks for reduced motion.
-
-## 7. Every screen needs these states
-
-- **Loading:** skeleton shapes, not spinners alone.
-- **Empty:** icon, short text, one action.
-- **Error:** clear message and a "Try again" button.
-- **Success:** a toast message for saves and deletes.
-
-## 8. Accessibility and usability
-
-- Text contrast meets WCAG AA (at least 4.5 to 1).
-- Everything works with the keyboard, with a visible focus ring.
-- Buttons have text or an `aria-label`. Dialogs trap focus and close with Escape.
-- Never use color alone to show meaning. Badges always have text.
-- Tap targets are at least 44px on phones.
-- The countdown is announced to screen readers ("Sending in 10 seconds") with a polite live region.
-- Form errors are linked to their fields.
-
-## 9. Microcopy (tone)
-
-Clear, calm, short. Examples: "Add your first contact", "Nothing was sent", "Your contacts were notified (simulated)". Avoid scary or joking text. Never blame the user in error messages.
+- **Templates:** 3 short templates under 150 characters per category.
+- **Motion:** Zero card entrance animations and zero idle pulse. Transitions apply only to user actions (menu/dialog open, countdown arc progress, success state), disabled automatically under `prefers-reduced-motion`.
+- **States:** Every screen implements layout-matched loading skeletons, helpful one-sentence empty states, `"Try again"` error views, and button-matched `sonner` toasts.
+- **Accessibility:** `>= 4.5:1` contrast in dark & light themes, visible `--blue` focus rings, `>= 44px` mobile touch targets, `useFocusTrap` + `Escape` close on all dialogs and countdown overlay, `aria-live="polite"` countdown announcements, and `aria-describedby` field error links.

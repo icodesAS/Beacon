@@ -1,39 +1,18 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  MapPin,
-  Phone,
-  RefreshCw,
-  ShieldCheck,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PriorityMarker, StatusIndicator } from "@/components/alert-indicators";
 import { AppShell } from "@/components/app-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useAlert, useUpdateAlertStatus } from "@/hooks/use-alerts";
-import {
-  getCategoryMeta,
-  getPriorityBadgeVariant,
-  getStatusBadgeVariant,
-  type AlertStatus,
-} from "@/types/alert";
-import { formatIndianPhone } from "@/types/contact";
+import { ApiError } from "@/lib/api";
+import { type AlertStatus } from "@/types/alert";
+import { formatIndianPhone, getInitials } from "@/types/contact";
 
 export default function AlertDetailPage() {
   const params = useParams<{ id: string }>();
@@ -43,12 +22,11 @@ export default function AlertDetailPage() {
   const { data: alert, isLoading, isError, error, refetch } = useAlert(validId);
   const updateStatus = useUpdateAlertStatus();
 
-  const [pendingAction, setPendingAction] = useState<Extract<
-    AlertStatus,
-    "RESOLVED" | "CANCELLED"
-  > | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    Extract<AlertStatus, "RESOLVED" | "CANCELLED"> | null
+  >(null);
 
-  const handleConfirmAction = async () => {
+  const handleConfirmStatusChange = async () => {
     if (!alert || !pendingAction) {
       return;
     }
@@ -56,196 +34,234 @@ export default function AlertDetailPage() {
       await updateStatus.mutateAsync({ id: alert.id, status: pendingAction });
       toast.success(
         pendingAction === "RESOLVED"
-          ? "Alert marked as resolved."
-          : "Alert marked as false alarm."
+          ? "Marked as resolved."
+          : "Marked as false alarm."
       );
       setPendingAction(null);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to update alert status."
+        err instanceof ApiError
+          ? err.message
+          : "Could not update alert status. Try again."
       );
     }
   };
 
-  if (validId === null) {
-    return (
-      <AppShell title="Alert Details">
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle
-              className="h-8 w-8 text-[var(--warning)]"
-              aria-hidden="true"
-            />
-            <p className="font-medium">Invalid alert ID</p>
-            <Link href="/history">
-              <Button variant="outline">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to history
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </AppShell>
-    );
-  }
-
   return (
-    <AppShell title="Alert Details">
+    <AppShell title="Alert details">
       <div className="space-y-6">
-        <div>
-          <Link
-            href="/history"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Alert History
-          </Link>
-        </div>
+        <Link
+          href="/history"
+          className="inline-flex min-h-[44px] items-center gap-2 text-[15px] text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] rounded sm:min-h-0"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Back to history</span>
+        </Link>
 
-        {isLoading ? (
-          <div className="space-y-4" aria-busy="true">
-            <div className="h-36 animate-pulse rounded-[12px] border border-[var(--border)] bg-[var(--surface)]" />
-            <div className="h-48 animate-pulse rounded-[12px] border border-[var(--border)] bg-[var(--surface)]" />
+        {/* Invalid ID */}
+        {validId === null && (
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <p className="text-[17px] font-semibold">Alert not found</p>
+            <p className="mt-1 text-[15px] text-[var(--text-muted)]">
+              That alert link is invalid. Return to history to open a saved alert.
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/history"
+                className="inline-flex h-10 items-center justify-center rounded-[6px] border border-[var(--border)] px-4 text-[15px] font-medium hover:bg-[var(--surface-raised)]"
+              >
+                Back to history
+              </Link>
+            </div>
           </div>
-        ) : isError || !alert ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-              <AlertTriangle
-                className="h-8 w-8 text-[var(--warning)]"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-medium">Could not load alert</p>
-                <p className="text-sm text-[var(--text-muted)]">
-                  {error instanceof Error
-                    ? error.message
-                    : "The alert may not exist or you do not have access."}
+        )}
+
+        {/* Loading State */}
+        {validId !== null && isLoading && (
+          <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]" aria-busy="true">
+            <div className="space-y-4">
+              <div className="h-44 animate-pulse rounded-[10px] border border-[var(--border)] bg-[var(--surface)]" />
+              <div className="h-36 animate-pulse rounded-[10px] bg-[var(--surface)]" />
+            </div>
+            <div className="h-48 animate-pulse rounded-[10px] bg-[var(--surface)]" />
+          </div>
+        )}
+
+        {/* Error State */}
+        {validId !== null && !isLoading && isError && (
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <p className="text-[17px] font-semibold">Could not load alert</p>
+            <p className="mt-1 text-[15px] text-[var(--text-muted)]">
+              {error instanceof ApiError
+                ? error.message
+                : "This alert does not exist or could not be loaded."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void refetch()}>
+                Try again
+              </Button>
+              <Link
+                href="/history"
+                className="inline-flex h-10 items-center justify-center rounded-[6px] border border-[var(--border)] px-4 text-[15px] font-medium hover:bg-[var(--surface-raised)]"
+              >
+                Back to history
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Loaded Alert Details */}
+        {alert && (
+          <>
+            {/* Top Summary & Actions */}
+            <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-4">
+                  <h2 className="text-[17px] font-semibold text-[var(--text)]">
+                    {alert.categoryLabel}
+                  </h2>
+                  <PriorityMarker priority={alert.priority} />
+                  <StatusIndicator status={alert.status} />
+                </div>
+                <p className="text-[13px] tabular-nums text-[var(--text-muted)]">
+                  Created {new Date(alert.createdAt).toLocaleString()}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => void refetch()}>
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  Try again
-                </Button>
-                <Link href="/history">
-                  <Button variant="ghost">Back to history</Button>
-                </Link>
+
+              {alert.status === "SENT" && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => setPendingAction("RESOLVED")}
+                    disabled={updateStatus.isPending}
+                    className="min-h-[44px] sm:min-h-[40px]"
+                  >
+                    Mark as resolved
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={() => setPendingAction("CANCELLED")}
+                    disabled={updateStatus.isPending}
+                    className="min-h-[44px] sm:min-h-[40px]"
+                  >
+                    Mark as false alarm
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Two-Column Content */}
+            <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+              {/* Left: Message, Location, Notified Contacts */}
+              <div className="min-w-0 space-y-6">
+                <section
+                  aria-label="Alert message and location"
+                  className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
+                >
+                  <div>
+                    <div className="text-[13px] font-medium text-[var(--text-muted)]">
+                      Message
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed text-[var(--text)]">
+                      {alert.message}
+                    </p>
+                  </div>
+
+                  {alert.locationText && (
+                    <div className="border-t border-[var(--border)] pt-4">
+                      <div className="text-[13px] font-medium text-[var(--text-muted)]">
+                        Location
+                      </div>
+                      <p className="mt-1 text-[15px] text-[var(--text)]">
+                        {alert.locationText}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="border-t border-[var(--border)] pt-4 text-[13px] tabular-nums text-[var(--text-muted)]">
+                    Last updated {new Date(alert.updatedAt).toLocaleString()}
+                  </div>
+                </section>
+
+                <section aria-labelledby="notified-contacts-heading" className="space-y-3">
+                  <div className="flex items-baseline justify-between border-b border-[var(--border)] pb-2.5">
+                    <h3 id="notified-contacts-heading" className="text-[17px] font-semibold">
+                      Notified contacts
+                    </h3>
+                    <span className="text-[13px] tabular-nums text-[var(--text-muted)]">
+                      {alert.recipients.length}
+                    </span>
+                  </div>
+
+                  {alert.recipients.length === 0 ? (
+                    <p className="text-[15px] text-[var(--text-muted)]">
+                      No recipient records found for this alert.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--border)]">
+                      {alert.recipients.map((recipient, index) => (
+                        <li
+                          key={`${recipient.id}-${index}`}
+                          className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--text)]">
+                              {getInitials(recipient.contactName)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-[15px] font-medium text-[var(--text)]">
+                                {recipient.contactName}
+                              </div>
+                              <div className="text-[13px] tabular-nums text-[var(--text-muted)]">
+                                {recipient.contactRelationLabel}{" "}
+                                {formatIndianPhone(recipient.contactPhone)}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="pl-11 text-[13px] tabular-nums text-[var(--text-muted)] sm:pl-0">
+                            {new Date(recipient.notifiedAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            {/* Summary Header Card */}
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={getCategoryMeta(alert.category).badgeVariant}>
-                      {alert.categoryLabel}
-                    </Badge>
-                    <Badge variant={getPriorityBadgeVariant(alert.priority)}>
-                      P{alert.priority}
-                    </Badge>
-                    <Badge
-                      variant={getStatusBadgeVariant(alert.status)}
-                      className={
-                        alert.status === "CANCELLED" ? "line-through" : ""
-                      }
-                    >
-                      {alert.status}
-                    </Badge>
-                  </div>
-                  <Badge variant="neutral">Simulation only</Badge>
-                </div>
-                <CardTitle className="pt-2 text-xl">
-                  SOS Alert #{alert.id}
-                </CardTitle>
-                <CardDescription>
-                  Created {new Date(alert.createdAt).toLocaleString()} · Last
-                  updated {new Date(alert.updatedAt).toLocaleString()}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                    Message
-                  </p>
-                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text)]">
-                    {alert.message}
-                  </p>
+
+              {/* Right: Activity Timeline */}
+              <aside aria-labelledby="activity-timeline-heading" className="min-w-0 space-y-4">
+                <div className="border-b border-[var(--border)] pb-2.5">
+                  <h3 id="activity-timeline-heading" className="text-[17px] font-semibold">
+                    Activity timeline
+                  </h3>
                 </div>
 
-                {alert.locationText && (
-                  <div className="flex items-start gap-2 text-sm text-[var(--text-muted)]">
-                    <MapPin
-                      className="mt-0.5 h-4 w-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{alert.locationText}</span>
-                  </div>
-                )}
-
-                {alert.status === "SENT" && (
-                  <div className="flex flex-wrap gap-3 border-t border-[var(--border)] pt-4">
-                    <Button
-                      type="button"
-                      variant="default"
-                      onClick={() => setPendingAction("RESOLVED")}
-                      className="min-h-[44px]"
-                    >
-                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      Mark as resolved
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setPendingAction("CANCELLED")}
-                      className="min-h-[44px]"
-                    >
-                      <XCircle className="h-4 w-4" aria-hidden="true" />
-                      Mark as false alarm
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Activity / Status Timeline */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Activity Timeline</CardTitle>
-              </CardHeader>
-              <CardContent>
                 {alert.activity && alert.activity.length > 0 ? (
                   <ol className="space-y-4">
                     {alert.activity.map((entry) => {
                       const isResolved =
                         entry.action === "STATUS_CHANGED" &&
                         entry.newStatus === "RESOLVED";
-                      const isCancelled =
+                      const isFalseAlarm =
                         entry.action === "STATUS_CHANGED" &&
                         entry.newStatus === "CANCELLED";
-                      const isCreated = entry.action === "ALERT_CREATED";
 
                       return (
-                        <li
-                          key={entry.id}
-                          className="flex items-start gap-3 text-sm"
-                        >
-                          <span className="mt-0.5 shrink-0">
+                        <li key={entry.id} className="flex items-start gap-3">
+                          <span className="mt-1 shrink-0">
                             {isResolved ? (
                               <CheckCircle2
-                                className="h-4 w-4 text-[var(--success)]"
+                                className="h-4 w-4 text-[var(--green-text)]"
                                 aria-hidden="true"
                               />
-                            ) : isCancelled ? (
+                            ) : isFalseAlarm ? (
                               <XCircle
                                 className="h-4 w-4 text-[var(--text-muted)]"
-                                aria-hidden="true"
-                              />
-                            ) : isCreated ? (
-                              <ShieldCheck
-                                className="h-4 w-4 text-[var(--info)]"
                                 aria-hidden="true"
                               />
                             ) : (
@@ -256,27 +272,25 @@ export default function AlertDetailPage() {
                             )}
                           </span>
                           <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-                              <span
-                                className={`font-medium ${
-                                  isResolved
-                                    ? "text-[var(--success)]"
-                                    : isCancelled
-                                      ? "text-[var(--text-muted)]"
-                                      : ""
-                                }`}
-                              >
-                                {entry.label}
-                              </span>
-                              <time
-                                dateTime={entry.createdAt}
-                                className="text-xs text-[var(--text-muted)]"
-                              >
-                                {new Date(entry.createdAt).toLocaleString()}
-                              </time>
+                            <div
+                              className={`text-[15px] font-medium ${
+                                isResolved
+                                  ? "text-[var(--green-text)]"
+                                  : isFalseAlarm
+                                    ? "text-[var(--text-muted)]"
+                                    : "text-[var(--text)]"
+                              }`}
+                            >
+                              {entry.label}
                             </div>
+                            <time
+                              dateTime={entry.createdAt}
+                              className="block text-[13px] tabular-nums text-[var(--text-muted)]"
+                            >
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </time>
                             {entry.details && (
-                              <p className="text-xs text-[var(--text-muted)] break-words">
+                              <p className="text-[13px] text-[var(--text-muted)] break-words">
                                 {entry.details}
                               </p>
                             )}
@@ -286,124 +300,58 @@ export default function AlertDetailPage() {
                     })}
                   </ol>
                 ) : (
-                  <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
-                    <li className="flex items-center gap-2 text-sm">
+                  <ol className="space-y-4 text-[15px]">
+                    <li className="flex items-start gap-3">
                       <Clock
-                        className="h-4 w-4 text-[var(--info)]"
+                        className="mt-1 h-4 w-4 shrink-0 text-[var(--text-muted)]"
                         aria-hidden="true"
                       />
-                      <span className="font-medium">Created</span>
+                      <div>
+                        <div className="font-medium">Created</div>
+                        <div className="text-[13px] tabular-nums text-[var(--text-muted)]">
+                          {new Date(alert.createdAt).toLocaleString()}
+                        </div>
+                      </div>
                     </li>
-                    <li
-                      className="hidden h-px flex-1 bg-[var(--border)] sm:block"
-                      aria-hidden="true"
-                    />
-                    <li className="flex items-center gap-2 text-sm">
-                      <ShieldCheck
-                        className={`h-4 w-4 ${
-                          alert.status === "CREATED"
-                            ? "text-[var(--text-muted)]"
-                            : "text-[var(--info)]"
-                        }`}
+                    <li className="flex items-start gap-3">
+                      <Clock
+                        className="mt-1 h-4 w-4 shrink-0 text-[var(--amber-text)]"
                         aria-hidden="true"
                       />
-                      <span
-                        className={
-                          alert.status === "CREATED"
-                            ? "text-[var(--text-muted)]"
-                            : "font-medium"
-                        }
-                      >
-                        Sent
-                      </span>
+                      <div>
+                        <div className="font-medium">Sent</div>
+                      </div>
                     </li>
-                    <li
-                      className="hidden h-px flex-1 bg-[var(--border)] sm:block"
-                      aria-hidden="true"
-                    />
-                    <li className="flex items-center gap-2 text-sm">
-                      {alert.status === "CANCELLED" ? (
-                        <>
-                          <XCircle
-                            className="h-4 w-4 text-[var(--text-muted)]"
-                            aria-hidden="true"
-                          />
-                          <span className="font-medium line-through text-[var(--text-muted)]">
-                            Cancelled
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2
-                            className={`h-4 w-4 ${
-                              alert.status === "RESOLVED"
-                                ? "text-[var(--success)]"
-                                : "text-[var(--text-muted)]"
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className={
-                              alert.status === "RESOLVED"
-                                ? "font-medium text-[var(--success)]"
-                                : "text-[var(--text-muted)]"
-                            }
-                          >
+                    {alert.status === "RESOLVED" && (
+                      <li className="flex items-start gap-3">
+                        <CheckCircle2
+                          className="mt-1 h-4 w-4 shrink-0 text-[var(--green-text)]"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="font-medium text-[var(--green-text)]">
                             Resolved
-                          </span>
-                        </>
-                      )}
-                    </li>
-                  </ol>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Notified Contacts */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Notified contacts</CardTitle>
-                <CardDescription>
-                  Simulated recipient snapshots recorded when this alert was
-                  dispatched.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {alert.recipients.length === 0 ? (
-                  <p className="text-sm text-[var(--text-muted)]">
-                    No recipients recorded for this alert.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-[var(--border)]">
-                    {alert.recipients.map((recipient) => (
-                      <li
-                        key={recipient.id}
-                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium">
-                              {recipient.contactName}
-                            </span>
-                            <Badge variant="neutral">
-                              {recipient.contactRelationLabel}
-                            </Badge>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm text-[var(--text-muted)]">
-                            <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{formatIndianPhone(recipient.contactPhone)}</span>
                           </div>
                         </div>
-                        <span className="text-xs text-[var(--text-muted)]">
-                          Notified{" "}
-                          {new Date(recipient.notifiedAt).toLocaleString()}
-                        </span>
                       </li>
-                    ))}
-                  </ul>
+                    )}
+                    {alert.status === "CANCELLED" && (
+                      <li className="flex items-start gap-3">
+                        <XCircle
+                          className="mt-1 h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="font-medium text-[var(--text-muted)]">
+                            False alarm
+                          </div>
+                        </div>
+                      </li>
+                    )}
+                  </ol>
                 )}
-              </CardContent>
-            </Card>
+              </aside>
+            </div>
           </>
         )}
       </div>
@@ -412,22 +360,25 @@ export default function AlertDetailPage() {
         open={pendingAction !== null}
         title={
           pendingAction === "RESOLVED"
-            ? "Mark alert as resolved?"
-            : "Mark alert as false alarm?"
+            ? "Mark as resolved"
+            : "Mark as false alarm"
         }
         description={
           pendingAction === "RESOLVED"
-            ? "This will update the alert status to RESOLVED. You cannot undo this change."
-            : "This will cancel the alert and mark it as a false alarm. You cannot undo this change."
+            ? "Confirm that this emergency has been resolved. This cannot be undone."
+            : "Mark this alert as a false alarm. This cannot be undone."
         }
         confirmLabel={
           pendingAction === "RESOLVED"
             ? "Mark as resolved"
             : "Mark as false alarm"
         }
+        cancelLabel="Cancel"
         variant={pendingAction === "CANCELLED" ? "danger" : "default"}
         isLoading={updateStatus.isPending}
-        onConfirm={() => void handleConfirmAction()}
+        onConfirm={() => {
+          void handleConfirmStatusChange();
+        }}
         onCancel={() => setPendingAction(null)}
       />
     </AppShell>

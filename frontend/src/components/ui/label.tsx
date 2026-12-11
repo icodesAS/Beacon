@@ -8,7 +8,7 @@ export function Label({
   return (
     <label
       className={cn(
-        "text-sm font-medium leading-none text-[var(--text)]",
+        "text-[13px] font-medium leading-none text-[var(--text)]",
         className
       )}
       {...props}

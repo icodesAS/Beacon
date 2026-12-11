@@ -134,6 +134,17 @@ Interactive API documentation is available at `http://localhost:8080/swagger-ui.
 - **Time-Zone Aware Stats & LRU Cache:** Dashboard stats honor the caller's IANA time zone (`?tz=`) and cache results in a thread-safe 60s-TTL `LruCache`.
 - **Keyboard Accessibility & Hardening:** Custom `useFocusTrap` hook on modals and SOS countdown, idempotent `/api/auth/logout` (`204`), and structured `400 VALIDATION_FAILED` responses for bad enums/queries/JSON.
 
+## Screenshots
+
+| View | Dark Theme | Light Theme |
+|---|---|---|
+| **Dashboard** | ![Dashboard Dark](docs/screenshots/dashboard-dark-1440.png) | ![Dashboard Light](docs/screenshots/dashboard-light-1440.png) |
+| **Send SOS (Category & Countdown)** | ![SOS Step 1](docs/screenshots/sos-step1-dark-1440.png) | ![SOS Countdown](docs/screenshots/sos-countdown-dark-1440.png) |
+| **Contacts** | ![Contacts Dark](docs/screenshots/contacts-dark-1440.png) | ![Contacts Light](docs/screenshots/contacts-light-1440.png) |
+| **History & Alert Details** | ![History Dark](docs/screenshots/history-dark-1440.png) | ![Alert Details Dark](docs/screenshots/alert-detail-dark-1440.png) |
+
+Mobile (`390px`) captures (`*-390.png`) are also saved under [`docs/screenshots/`](docs/screenshots/).
+
 ## Architecture & Flow Diagrams
 
-See [docs/diagrams.md](docs/diagrams.md) for the **Class Diagram**, **ER Diagram**, and **SOS Dispatch Flow Diagram**. See [docs/specs/07-v2-upgrade.md](docs/specs/07-v2-upgrade.md) for full V2 upgrade notes.
+See [docs/diagrams.md](docs/diagrams.md) for the **Class Diagram**, **ER Diagram**, and **SOS Dispatch Flow Diagram**. See [docs/specs/07-v2-upgrade.md](docs/specs/07-v2-upgrade.md) for full V2 upgrade notes. See [docs/ui-redesign-plan.md](docs/ui-redesign-plan.md) and [docs/specs/04-ui-ux-design.md](docs/specs/04-ui-ux-design.md) for the UI design system.

@@ -1,44 +1,29 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Download,
-  RefreshCw,
-  Search,
-  Siren,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PriorityMarker, StatusIndicator } from "@/components/alert-indicators";
 import { AppShell } from "@/components/app-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { downloadAlertsCsv, useAlerts } from "@/hooks/use-alerts";
+import { ApiError } from "@/lib/api";
 import {
   CATEGORY_LIST,
-  getCategoryMeta,
-  getPriorityBadgeVariant,
-  getStatusBadgeVariant,
+  formatRelativeTime,
   type AlertSortOption,
   type AlertStatus,
   type EmergencyCategory,
 } from "@/types/alert";
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: AlertStatus; label: string }> = [
-  { value: "CREATED", label: "Created" },
   { value: "SENT", label: "Sent" },
   { value: "RESOLVED", label: "Resolved" },
-  { value: "CANCELLED", label: "Cancelled" },
+  { value: "CANCELLED", label: "False alarm" },
+  { value: "CREATED", label: "Created" },
 ];
 
 const PAGE_SIZE = 10;
@@ -54,20 +39,6 @@ export default function HistoryPage() {
 
   const hasFilters = Boolean(category || status || search.trim());
 
-  const handleExportCsv = async () => {
-    setExporting(true);
-    try {
-      await downloadAlertsCsv({ category, status, search, sort });
-      toast.success("Alerts exported to CSV.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Could not export alerts."
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const { data, isLoading, isError, error, refetch } = useAlerts({
     category,
     status,
@@ -76,6 +47,22 @@ export default function HistoryPage() {
     page,
     size: PAGE_SIZE,
   });
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      await downloadAlertsCsv({ category, status, search, sort });
+      toast.success("CSV exported.");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not export CSV. Check your connection and try again."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const clearFilters = () => {
     setCategory("");
@@ -90,300 +77,285 @@ export default function HistoryPage() {
   const totalPages = data?.totalPages ?? 0;
 
   return (
-    <AppShell title="Alert History">
-      <div className="space-y-6">
-        {/* Filter & Sort Bar */}
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-            <CardTitle className="text-base">Filter &amp; Search</CardTitle>
+    <AppShell title="History">
+      <div className="space-y-5">
+        {/* Single-Row Toolbar */}
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+          <div className="relative flex-1 lg:min-w-[200px]">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
+              placeholder="Search message or location"
+              aria-label="Search alert history"
+              className="h-10 pl-9 pr-9"
+            />
+            {search.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setPage(0);
+                }}
+                aria-label="Clear search"
+                className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
+            <select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value as EmergencyCategory | "");
+                setPage(0);
+              }}
+              className="h-10 rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-[13px] text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)]"
+            >
+              <option value="">All categories</option>
+              {CATEGORY_LIST.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by status"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as AlertStatus | "");
+                setPage(0);
+              }}
+              className="h-10 rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-[13px] text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)]"
+            >
+              <option value="">All statuses</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort alerts"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as AlertSortOption);
+                setPage(0);
+              }}
+              className="h-10 rounded-[6px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 text-[13px] text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)]"
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="priority">Highest priority</option>
+            </select>
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
               onClick={() => void handleExportCsv()}
               disabled={exporting}
+              className="h-10 px-3 text-[13px]"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              {exporting ? "Exporting..." : "Export CSV"}
+              <span>{exporting ? "Exporting..." : "Export CSV"}</span>
             </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="history-search"
-                  className="block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Search
-                </label>
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="history-search"
-                    type="search"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setPage(0);
-                    }}
-                    placeholder="Message or location..."
-                    className="flex h-10 w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                  />
-                </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="history-category"
-                  className="block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Category
-                </label>
-                <select
-                  id="history-category"
-                  value={category}
-                  onChange={(e) => {
-                    setCategory(e.target.value as EmergencyCategory | "");
-                    setPage(0);
-                  }}
-                  className="flex h-10 w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                >
-                  <option value="">All categories</option>
-                  {CATEGORY_LIST.map((cat) => (
-                    <option key={cat.value} value={cat.value}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={clearFilters}
+                className="h-10 px-3 text-[13px]"
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="history-status"
-                  className="block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Status
-                </label>
-                <select
-                  id="history-status"
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value as AlertStatus | "");
-                    setPage(0);
-                  }}
-                  className="flex h-10 w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                >
-                  <option value="">All statuses</option>
-                  {STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+        {/* Loading State */}
+        {isLoading && (
+          <div
+            className="overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]"
+            aria-busy="true"
+            aria-label="Loading alert history"
+          >
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="h-4 w-28 animate-pulse rounded-[6px] bg-[var(--surface-raised)]" />
+                <div className="h-4 w-24 animate-pulse rounded-[6px] bg-[var(--surface-raised)]" />
+                <div className="hidden h-4 w-56 animate-pulse rounded-[6px] bg-[var(--surface-raised)] sm:block" />
+                <div className="h-4 w-16 animate-pulse rounded-[6px] bg-[var(--surface-raised)]" />
               </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="history-sort"
-                  className="block text-xs font-medium text-[var(--text-muted)]"
-                >
-                  Sort by
-                </label>
-                <select
-                  id="history-sort"
-                  value={sort}
-                  onChange={(e) => {
-                    setSort(e.target.value as AlertSortOption);
-                    setPage(0);
-                  }}
-                  className="flex h-10 w-full rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                >
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="priority">Priority (P1 first)</option>
-                </select>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Results */}
-        {isLoading ? (
-          <div className="space-y-3" aria-busy="true">
-            {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                className="h-20 animate-pulse rounded-[12px] border border-[var(--border)] bg-[var(--surface)]"
-              />
             ))}
           </div>
-        ) : isError ? (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <AlertTriangle
-                className="h-8 w-8 text-[var(--warning)]"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-medium">Could not load alert history</p>
-                <p className="text-sm text-[var(--text-muted)]">
-                  {error instanceof Error
-                    ? error.message
-                    : "An unexpected error occurred."}
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => void refetch()}>
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        )}
+
+        {/* Error State */}
+        {!isLoading && isError && (
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <p className="text-[15px] font-medium">Could not load alert history</p>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+              {error instanceof ApiError
+                ? error.message
+                : "Check your connection and try again."}
+            </p>
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void refetch()}
+                className="min-h-[44px] sm:min-h-[38px]"
+              >
                 Try again
               </Button>
-            </CardContent>
-          </Card>
-        ) : items.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <Clock
-                className="h-9 w-9 text-[var(--text-muted)]"
-                aria-hidden="true"
-              />
+            </div>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && !isError && items.length === 0 && (
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-6 py-10">
+            <p className="text-[17px] font-semibold">
+              {hasFilters ? "No alerts match these filters" : "No alerts yet"}
+            </p>
+            <p className="mt-1 text-[15px] text-[var(--text-muted)]">
+              {hasFilters
+                ? "Clear one or more filters to view your saved alert records."
+                : "When you trigger an SOS alert, it will appear here."}
+            </p>
+            <div className="mt-5">
               {hasFilters ? (
-                <>
-                  <p className="font-medium">No alerts match your filters</p>
-                  <p className="text-sm text-[var(--text-muted)]">
-                    Try adjusting your search or filter criteria.
-                  </p>
-                  <Button variant="outline" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                </>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={clearFilters}
+                  className="min-h-[44px] sm:min-h-[40px]"
+                >
+                  Clear filters
+                </Button>
               ) : (
-                <>
-                  <p className="font-medium">No alerts yet</p>
-                  <p className="text-sm text-[var(--text-muted)]">
-                    Simulated SOS alerts you send will appear here.
-                  </p>
-                  <Link href="/sos">
-                    <Button variant="danger">
-                      <Siren className="h-4 w-4" aria-hidden="true" />
-                      Send SOS
-                    </Button>
-                  </Link>
-                </>
+                <Link
+                  href="/sos"
+                  className="inline-flex h-10 items-center justify-center rounded-[6px] bg-[var(--sos)] px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)]"
+                >
+                  Send SOS
+                </Link>
               )}
-            </CardContent>
-          </Card>
-        ) : (
+            </div>
+          </div>
+        )}
+
+        {/* Dense Table (Desktop) + Hairline List (Phone) */}
+        {!isLoading && !isError && items.length > 0 && (
           <>
             {/* Desktop Table */}
-            <Card className="hidden md:block overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                    <tr>
-                      <th className="px-4 py-3">Date &amp; Time</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">Priority</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Message</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {items.map((alert) => {
-                      const catMeta = getCategoryMeta(alert.category);
-                      return (
-                        <tr
-                          key={alert.id}
-                          onClick={() => router.push(`/history/${alert.id}`)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              router.push(`/history/${alert.id}`);
-                            }
-                          }}
-                          tabIndex={0}
-                          className="cursor-pointer transition-colors hover:bg-[var(--surface-raised)] focus-visible:bg-[var(--surface-raised)] focus-visible:outline-none"
-                        >
-                          <td className="whitespace-nowrap px-4 py-3 text-[var(--text-muted)]">
-                            {new Date(alert.createdAt).toLocaleString()}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <Badge variant={catMeta.badgeVariant}>
-                              {alert.categoryLabel}
-                            </Badge>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <Badge variant={getPriorityBadgeVariant(alert.priority)}>
-                              P{alert.priority}
-                            </Badge>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <Badge
-                              variant={getStatusBadgeVariant(alert.status)}
-                              className={
-                                alert.status === "CANCELLED" ? "line-through" : ""
-                              }
-                            >
-                              {alert.status}
-                            </Badge>
-                          </td>
-                          <td className="max-w-xs truncate px-4 py-3">
-                            {alert.message}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-
-            {/* Mobile Cards (360px friendly) */}
-            <div className="space-y-3 md:hidden">
-              {items.map((alert) => {
-                const catMeta = getCategoryMeta(alert.category);
-                return (
-                  <Link
-                    key={alert.id}
-                    href={`/history/${alert.id}`}
-                    className="block rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--info)]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={catMeta.badgeVariant}>
-                          {alert.categoryLabel}
-                        </Badge>
-                        <Badge variant={getPriorityBadgeVariant(alert.priority)}>
-                          P{alert.priority}
-                        </Badge>
-                      </div>
-                      <Badge
-                        variant={getStatusBadgeVariant(alert.status)}
-                        className={
-                          alert.status === "CANCELLED" ? "line-through" : ""
-                        }
+            <div className="hidden overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] md:block">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[13px] font-medium text-[var(--text-muted)]">
+                    <th className="h-10 px-4 font-medium">Time</th>
+                    <th className="h-10 px-4 font-medium">Category</th>
+                    <th className="h-10 px-4 font-medium">Priority</th>
+                    <th className="h-10 px-4 font-medium">Status</th>
+                    <th className="h-10 px-4 font-medium">Message</th>
+                    <th className="h-10 px-4 text-right font-medium">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)] text-[15px]">
+                  {items.map((alert) => {
+                    const exactDate = new Date(alert.createdAt).toLocaleString();
+                    return (
+                      <tr
+                        key={alert.id}
+                        onClick={() => router.push(`/history/${alert.id}`)}
+                        className="h-11 cursor-pointer transition-colors hover:bg-[var(--surface-raised)]"
                       >
-                        {alert.status}
-                      </Badge>
-                    </div>
-                    <p className="mt-2.5 line-clamp-2 text-sm text-[var(--text)]">
-                      {alert.message}
-                    </p>
-                    <p className="mt-2 text-xs text-[var(--text-muted)]">
-                      {new Date(alert.createdAt).toLocaleString()}
-                    </p>
-                  </Link>
-                );
-              })}
+                        <td
+                          title={exactDate}
+                          className="whitespace-nowrap px-4 py-2 text-[13px] tabular-nums text-[var(--text-muted)]"
+                        >
+                          {formatRelativeTime(alert.createdAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2 font-medium text-[var(--text)]">
+                          {alert.categoryLabel}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2">
+                          <PriorityMarker priority={alert.priority} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2">
+                          <StatusIndicator status={alert.status} />
+                        </td>
+                        <td className="max-w-[320px] truncate px-4 py-2 text-[var(--text-muted)]">
+                          {alert.message}
+                        </td>
+                        <td
+                          className="whitespace-nowrap px-4 py-2 text-right text-[13px]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Link
+                            href={`/history/${alert.id}`}
+                            className="font-medium text-[var(--text)] hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue)] rounded"
+                          >
+                            View
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Phone Cards (Hairline-divided inside single box) */}
+            <div className="overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)] md:hidden">
+              {items.map((alert) => (
+                <Link
+                  key={alert.id}
+                  href={`/history/${alert.id}`}
+                  className="block px-4 py-3.5 transition-colors hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--blue)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[15px] font-medium text-[var(--text)]">
+                      {alert.categoryLabel}
+                    </span>
+                    <span
+                      title={new Date(alert.createdAt).toLocaleString()}
+                      className="text-[13px] tabular-nums text-[var(--text-muted)]"
+                    >
+                      {formatRelativeTime(alert.createdAt)}
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-1 text-[15px] text-[var(--text-muted)]">
+                    {alert.message}
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-4">
+                    <PriorityMarker priority={alert.priority} />
+                    <StatusIndicator status={alert.status} />
+                  </div>
+                </Link>
+              ))}
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-sm text-[var(--text-muted)]">
-                Page {page + 1} of {Math.max(1, totalPages)} ({totalItems}{" "}
-                {totalItems === 1 ? "alert" : "alerts"})
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[13px] tabular-nums text-[var(--text-muted)]">
+                Showing {page * PAGE_SIZE + 1}–
+                {Math.min((page + 1) * PAGE_SIZE, totalItems)} of {totalItems}
               </p>
+
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -391,20 +363,23 @@ export default function HistoryPage() {
                   size="sm"
                   disabled={page <= 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="min-h-[40px]"
+                  className="min-h-[44px] sm:min-h-[36px]"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  Previous
+                  <span>Previous</span>
                 </Button>
+                <span className="px-2 text-[13px] tabular-nums text-[var(--text-muted)]">
+                  Page {page + 1} of {Math.max(1, totalPages)}
+                </span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={page + 1 >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="min-h-[40px]"
+                  className="min-h-[44px] sm:min-h-[36px]"
                 >
-                  Next
+                  <span>Next</span>
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
